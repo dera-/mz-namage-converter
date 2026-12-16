@@ -12,7 +12,7 @@ interface MovieClip {
 
 /** Converted movie playback without DOM video APIs, shared by browser and headless. */
 export class Video {
-	static _playing = false;
+	static _playing: boolean = false;
 	static _finish: (() => void) | null = null;
 
 	static play(src: string): void {
@@ -34,7 +34,7 @@ export class Video {
 			scaleX: scale,
 			scaleY: scale,
 			x: (g.game.width - clip.width * scale) / 2,
-			y: (g.game.height - clip.height * scale) / 2,
+			y: (g.game.height - clip.height * scale) / 2
 		});
 		scene.append(background);
 		scene.append(sprite);

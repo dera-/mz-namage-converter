@@ -257,7 +257,9 @@ import {
 		// 「ゲーム終了」の項目をメニューにはいらないようにするため、このメソッドでは何も行わない
 	};
 	// MZの画面右上のタッチ用メニューボタンを表示しない
-	Scene_Map.prototype.createMenuButton = function () {};
+	Scene_Map.prototype.createMenuButton = function () {
+		// The ranking HUD has no menu button.
+	};
 	// prohibitMenuがONの場合、タイマー利用時はメニュー画面を利用禁止にする
 	if (prohibitMenu) {
 		const _sceneMapCallMenu = Scene_Map.prototype.callMenu;

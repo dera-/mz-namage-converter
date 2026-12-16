@@ -163,7 +163,7 @@ export class WindowLayer extends Container {
 				window.y + (window.height / 2) * (1 - window.openness / 255),
 				window.width,
 				(window.height * window.openness) / 255,
-				"black",
+				"black"
 			);
 		} finally {
 			renderer.restore();

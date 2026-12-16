@@ -49,7 +49,7 @@ export class Input {
 		100: "left", // numpad 4
 		102: "right", // numpad 6
 		104: "up", // numpad 8
-		120: "debug", // F9
+		120: "debug" // F9
 	};
 
 	/**
@@ -69,7 +69,7 @@ export class Input {
 		12: "up", // D-pad up
 		13: "down", // D-pad down
 		14: "left", // D-pad left
-		15: "right", // D-pad right
+		15: "right" // D-pad right
 	};
 
 	static _currentState: any = {};
@@ -91,7 +91,7 @@ export class Input {
 	static _date: number = 0;
 
 	static _virtualButton: string = null;
-	static _keyboardCodes = new Set<number>();
+	static _keyboardCodes: Set<number> = new Set();
 	static _keyboardPulses: string[] = [];
 	static _tapButton: string = null;
 
@@ -287,7 +287,7 @@ export class Input {
 		if (!button) return;
 		if (Number(data[1]) === 1) this._keyboardCodes.add(code);
 		else this._keyboardCodes.delete(code);
-		const pressed = Array.from(this._keyboardCodes).some((key) => this.keyMapper[key] === button);
+		const pressed = Array.from(this._keyboardCodes).some(key => this.keyMapper[key] === button);
 		if (pressed && !this._currentState[button]) this._keyboardPulses.push(button);
 		this._currentState[button] = pressed;
 	}

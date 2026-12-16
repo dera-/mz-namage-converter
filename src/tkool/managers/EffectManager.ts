@@ -4,29 +4,51 @@ import { Graphics } from "../core/Graphics";
 export interface BakedEffect {
 	name: string;
 	units: number;
-	frames: Array<{ asset: string; sx: number; sy: number; w: number; h: number; x: number; y: number } | null>;
+	frames: Array<{
+		asset: string;
+		sx: number;
+		sy: number;
+		w: number;
+		h: number;
+		x: number;
+		y: number;
+	} | null>;
 }
 
 /** Akashic assets and renderer adapter for MZ's Effekseer animations. */
 export class EffectManager {
-	static baked = new Map<string, BakedEffect>();
-	static effectFps = 60;
-	static deferRedraw = false;
+	static baked: Map<string, BakedEffect> = new Map();
+	static effectFps: number = 60;
+	static deferRedraw: boolean = false;
+
+	static _ready: boolean = false;
+	static _error: Error = null;
+	static _contexts: Map<effekseer.EffekseerContext, Set<any>> = new Map();
+	static _destroyHandlers: Map<effekseer.EffekseerContext, { scene: g.Scene; callback: (state: string) => void }> = new Map<
+		effekseer.EffekseerContext,
+		{ scene: g.Scene; callback: (state: string) => void }
+	>();
+	static _preloads: Map<string, { context: effekseer.EffekseerContext; effect: any }> = new Map<
+		string,
+		{ context: effekseer.EffekseerContext; effect: any }
+	>();
+	static _preloadContext: effekseer.EffekseerContext = null;
+	static _idlePlaybacks: {
+		filename: string;
+		context: effekseer.EffekseerContext;
+		effect: any;
+		scene: g.Scene;
+	}[] = [];
+	static _activePlaybacks: Set<effekseer.EffekseerContext> = new Set();
 
 	static shouldSample(): boolean {
 		return this.effectFps !== 30 || g.game.fps !== 60 || Graphics.frameCount % 2 === 0;
 	}
 
-	static _ready = false;
-	static _error: Error = null;
-	static _contexts = new Map<effekseer.EffekseerContext, Set<any>>();
-	static _destroyHandlers = new Map<effekseer.EffekseerContext, { scene: g.Scene; callback: (state: string) => void }>();
-	static _preloads = new Map<string, { context: effekseer.EffekseerContext; effect: any }>();
-	static _preloadContext: effekseer.EffekseerContext = null;
-	static _idlePlaybacks: { filename: string; context: effekseer.EffekseerContext; effect: any; scene: g.Scene }[] = [];
-	static _activePlaybacks = new Set<effekseer.EffekseerContext>();
-
-	static acquirePlayback(filename: string): { context: effekseer.EffekseerContext; effect: any } {
+	static acquirePlayback(filename: string): {
+		context: effekseer.EffekseerContext;
+		effect: any;
+	} {
 		const scene = g.game.scene();
 		// Only one animation may drive a context's camera and update loop at a time.
 		// Preloads can belong to the bootstrap scene, which stays alive under the game scene.
@@ -60,7 +82,12 @@ export class EffectManager {
 		}
 		context.stopAll();
 		if (context === this._preloadContext) return;
-		this._idlePlaybacks.push({ filename, context, effect, scene: this._destroyHandlers.get(context).scene });
+		this._idlePlaybacks.push({
+			filename,
+			context,
+			effect,
+			scene: this._destroyHandlers.get(context).scene
+		});
 		// Bound native memory; concurrent animations never share a context.
 		if (this._idlePlaybacks.length > 4) {
 			const oldest = this._idlePlaybacks[0];
@@ -145,7 +172,7 @@ export class EffectManager {
 		effekseer.utils.renderEffekseer(renderer, context);
 	}
 
-	static release(context: effekseer.EffekseerContext, effect: any): void {
+	static release(context: effekseer.EffekseerContext, _effect: any): void {
 		if (!this._contexts.has(context)) return;
 		this._activePlaybacks.delete(context);
 		this._idlePlaybacks = this._idlePlaybacks.filter(entry => entry.context !== context);

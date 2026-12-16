@@ -4,13 +4,13 @@ import { Input } from "../core/Input";
 import { TouchInput } from "../core/TouchInput";
 import { Utils } from "../core/Utils";
 import type { Scene_Base } from "../scenes/SceneBase";
+import { StartupScreen } from "../StartupScreen";
 import { AudioManager } from "./AudioManager";
-import { EffectManager } from "./EffectManager";
 import { DataManager } from "./DataManager";
+import { EffectManager } from "./EffectManager";
 import * as GL from "./globals";
 import { ImageManager } from "./ImageManager";
 import { PluginManager } from "./PluginManager";
-import { StartupScreen } from "../StartupScreen";
 
 declare const console: any;
 
@@ -22,7 +22,7 @@ declare const console: any;
 function assignAsset(targetScene: g.Scene) {
 	// ダウンロード完了したデータを利用可能にする。
 	// TODO v3 のアセットアクセッサ (g.game.scene().asset) を使うようにして、この代入をなくす。
-	DataManager._requestedDataNames = DataManager._requestedDataNames.filter((pair) => {
+	DataManager._requestedDataNames = DataManager._requestedDataNames.filter(pair => {
 		const anAsset = targetScene.assets[Utils.flatten(pair.src)];
 		if (anAsset) {
 			const data = JSON.parse((anAsset as g.TextAsset).data);
@@ -41,7 +41,7 @@ function createLoadingLocalScene(): g.Scene {
 		game: g.game,
 		local: true,
 		name: "loadingLocalScene",
-		seethrough: true,
+		seethrough: true
 	});
 	scene.onLoad.add(() => {
 		scene.onUpdate.add(() => {
@@ -99,17 +99,13 @@ class SceneAssetHolder extends g.AssetHolder<g.SceneRequestAssetHandler> {
 
 	constructor(
 		scene: g.Scene,
-		callback?: (
-			asset: g.Asset,
-			assetManager: g.AssetManager,
-			holder: g.AssetHolder<g.SceneRequestAssetHandler>,
-		) => number,
+		callback?: (asset: g.Asset, assetManager: g.AssetManager, holder: g.AssetHolder<g.SceneRequestAssetHandler>) => number
 	) {
 		super({
 			assetManager: scene._sceneAssetHolder._assetManager,
 			assetIds: scene._sceneAssetHolder._assetIds,
 			handlerSet: scene._sceneAssetHolder._handlerSet,
-			userData: scene._sceneAssetHolder.userData,
+			userData: scene._sceneAssetHolder.userData
 		});
 		this._scene = scene;
 		this.callback = callback;
@@ -426,7 +422,7 @@ export class SceneManager {
 		StartupScreen.show(this._scene.scene);
 		// Base_Scene#create() でリクエストされたデータの一覧を
 		// g.Scene#_sceneAssetHolder に無理やりねじ込む
-		DataManager._requestedDataNames.forEach((pair) => {
+		DataManager._requestedDataNames.forEach(pair => {
 			const src = Utils.flatten(pair.src);
 			this._scene.scene._sceneAssetHolder._assetIds.push(src);
 		});
@@ -468,7 +464,7 @@ export class SceneManager {
 			}
 
 			const assetIds: any[] = [];
-			DataManager._requestedDataNames.forEach((pair) => {
+			DataManager._requestedDataNames.forEach(pair => {
 				const src = Utils.flatten(pair.src);
 				assetIds.push(src);
 			});
@@ -477,7 +473,7 @@ export class SceneManager {
 				const loadingScene = new CustomLoadingScene({
 					game: g.game,
 					targetScene: this._scene.scene,
-					assetIds: assetIds,
+					assetIds: assetIds
 				});
 				g.game.pushScene(loadingScene);
 			}
@@ -488,7 +484,12 @@ export class SceneManager {
 		if (StartupScreen.active && this._scene) {
 			// Boot starts by scheduling another scene; never uncover that empty
 			// intermediate frame. Keep intentional title/splash scenes intact.
-			if (this.isCurrentSceneStarted() && this._startupSceneClass && !(this._scene instanceof this._startupSceneClass) && !this.isSceneChanging()) {
+			if (
+				this.isCurrentSceneStarted() &&
+				this._startupSceneClass &&
+				!(this._scene instanceof this._startupSceneClass) &&
+				!this.isSceneChanging()
+			) {
 				StartupScreen.finish();
 			} else {
 				StartupScreen.show(this._scene.scene);

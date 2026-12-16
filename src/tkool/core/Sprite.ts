@@ -38,6 +38,10 @@ export class Sprite extends PIXI.Container {
 
 	_hidden: boolean = false;
 
+	// private _constructed: boolean;
+
+	private _anchor: PIXI.Point;
+
 	private _realFrame: Rectangle;
 
 	private _blendColor: number[];
@@ -54,7 +58,7 @@ export class Sprite extends PIXI.Container {
 
 	private _surface: g.Surface;
 	private _spareTint: g.Surface;
-	private _batchBlend = false;
+	private _batchBlend: boolean = false;
 
 	// RogueHUD can overwrite the hit flash with a status color in the same update.
 	// Keep the public color current but composite only the final visible value.
@@ -81,10 +85,6 @@ export class Sprite extends PIXI.Container {
 			});
 		}
 	}
-
-	// private _constructed: boolean;
-
-	private _anchor: PIXI.Point;
 
 	constructor(bitmap?: Bitmap);
 
@@ -140,7 +140,7 @@ export class Sprite extends PIXI.Container {
 
 		this.bitmap = bitmap;
 
-		this._anchor = new PIXI.ObservablePoint((subject) => {
+		this._anchor = new PIXI.ObservablePoint(subject => {
 			this.pixiEntity.anchorX = subject.x;
 			this.pixiEntity.anchorY = subject.y;
 			this.modified();
@@ -319,10 +319,7 @@ export class Sprite extends PIXI.Container {
 			this.texture.frame = this._frame;
 
 			// たぶんこの大きさにリサイズしたサーフェスを用意するべき？
-			this._surface = g.game.resourceFactory.createSurface(
-				this.texture.baseTexture.width,
-				this.texture.baseTexture.height,
-			);
+			this._surface = g.game.resourceFactory.createSurface(this.texture.baseTexture.width, this.texture.baseTexture.height);
 		}
 
 		this.pixiEntity.width = realW;
@@ -346,12 +343,6 @@ export class Sprite extends PIXI.Container {
 		this._spareTint = null;
 		this._releaseSurface();
 		super.destroy(options);
-	}
-
-	private _releaseSurface(): void {
-		// Only the scratch surface belongs to the sprite. The bitmap may be shared.
-		this._surface?.destroy();
-		this._surface = null;
 	}
 
 	_createTinter(w: number, h: number) {
@@ -561,5 +552,11 @@ export class Sprite extends PIXI.Container {
 
 	updateVisibility(): void {
 		this.visible = !this._hidden;
+	}
+
+	private _releaseSurface(): void {
+		// Only the scratch surface belongs to the sprite. The bitmap may be shared.
+		this._surface?.destroy();
+		this._surface = null;
 	}
 }

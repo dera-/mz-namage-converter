@@ -4,20 +4,14 @@ declare const document: any;
 
 /** Send keyboard transitions as shared operations, including to headless instances. */
 export class KeyboardPlugin {
-	static code = 101;
+	static code: number = 101;
+	operationTrigger: g.Trigger<g.OperationPluginOperation> = new g.Trigger<g.OperationPluginOperation>();
+	private view: any;
+	private held: Set<number> = new Set();
 	static isSupported(): boolean {
 		return typeof document !== "undefined";
 	}
-	operationTrigger = new g.Trigger<g.OperationPluginOperation>();
-	private view: any;
-	private held = new Set<number>();
-	private down = (event: any): void => this.key(event, true);
-	private up = (event: any): void => this.key(event, false);
-	private blur = (): void => {
-		this.held.clear();
-		this.operationTrigger.fire({ data: [0, 0] });
-	};
-	private focus = (): void => this.view.focus({ preventScroll: true });
+
 	constructor(_game: g.Game, viewInfo: any) {
 		this.view = viewInfo.view;
 	}
@@ -35,6 +29,15 @@ export class KeyboardPlugin {
 		this.view.removeEventListener("blur", this.blur);
 		this.view.removeEventListener("pointerdown", this.focus);
 	}
+
+	private down: (event: any) => void = (event: any): void => this.key(event, true);
+	private up: (event: any) => void = (event: any): void => this.key(event, false);
+	private blur: () => void = (): void => {
+		this.held.clear();
+		this.operationTrigger.fire({ data: [0, 0] });
+	};
+	private focus: () => void = (): void => this.view.focus({ preventScroll: true });
+
 	private key(event: any, pressed: boolean): void {
 		const code = event.keyCode || event.which;
 		if (!Input.keyMapper[code]) return;

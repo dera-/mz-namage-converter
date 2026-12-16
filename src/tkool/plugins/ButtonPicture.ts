@@ -1,16 +1,7 @@
-import {
-	PluginManager,
-	Sprite_Picture,
-	Sprite_Clickable,
-	Spriteset_Base,
-	Scene_Map,
-	$gameScreen,
-	$gameMessage,
-	$gameTemp,
-} from "../index";
-//=============================================================================
+import { PluginManager, Sprite_Picture, Sprite_Clickable, Spriteset_Base, Scene_Map, $gameScreen, $gameMessage, $gameTemp } from "../index";
+// =============================================================================
 // RPG Maker MZ - Button Picture
-//=============================================================================
+// =============================================================================
 
 /*:
  * @target MZ
@@ -90,26 +81,21 @@ import {
 		}
 	});
 
-	Sprite_Picture.prototype.isClickEnabled = function (...args: any[]) {
+	Sprite_Picture.prototype.isClickEnabled = function () {
 		const picture = this.picture();
-		return (
-			Sprite_Clickable.prototype.isClickEnabled.call(this) &&
-			picture &&
-			picture.mzkp_commonEventId &&
-			!$gameMessage.isBusy()
-		);
+		return Sprite_Clickable.prototype.isClickEnabled.call(this) && picture && picture.mzkp_commonEventId && !$gameMessage.isBusy();
 	};
 
-	Sprite_Picture.prototype.onClick = function (...args: any[]) {
+	Sprite_Picture.prototype.onClick = function () {
 		$gameTemp.reserveCommonEvent(this.picture().mzkp_commonEventId);
 	};
 
-	Spriteset_Base.prototype.mzkp_isAnyPicturePressed = function (...args: any[]) {
+	Spriteset_Base.prototype.mzkp_isAnyPicturePressed = function () {
 		return this._pictureContainer.children.some((sprite: any) => sprite.isPressed());
 	};
 
-	const _Scene_Map_isAnyButtonPressed = Scene_Map.prototype.isAnyButtonPressed;
+	const originalIsAnyButtonPressed = Scene_Map.prototype.isAnyButtonPressed;
 	Scene_Map.prototype.isAnyButtonPressed = function (...args: any[]) {
-		return _Scene_Map_isAnyButtonPressed.apply(this, args) || this._spriteset.mzkp_isAnyPicturePressed();
+		return originalIsAnyButtonPressed.apply(this, args) || this._spriteset.mzkp_isAnyPicturePressed();
 	};
 })();

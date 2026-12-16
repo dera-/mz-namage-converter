@@ -1,7 +1,8 @@
-import { Bitmap, Game_Picture, PluginManager, Rectangle, Sprite_Picture, Window_Base } from "../index";
-//=============================================================================
+import type { Bitmap } from "../index";
+import { Game_Picture, PluginManager, Rectangle, Sprite_Picture, Window_Base } from "../index";
+// =============================================================================
 // RPG Maker MZ - Text Picture
-//=============================================================================
+// =============================================================================
 
 /*:
  * @target MZ
@@ -61,9 +62,9 @@ import { Bitmap, Game_Picture, PluginManager, Rectangle, Sprite_Picture, Window_
 		textPictureText = String(args.text);
 	});
 
-	const _Game_Picture_show = Game_Picture.prototype.show;
+	const originalShow = Game_Picture.prototype.show;
 	Game_Picture.prototype.show = function (...args: any[]) {
-		_Game_Picture_show.apply(this, args);
+		originalShow.apply(this, args);
 		if (this._name === "" && textPictureText) {
 			this.mzkp_text = textPictureText;
 			this.mzkp_textChanged = true;
@@ -71,15 +72,15 @@ import { Bitmap, Game_Picture, PluginManager, Rectangle, Sprite_Picture, Window_
 		}
 	};
 
-	const _Sprite_Picture_destroy = Sprite_Picture.prototype.destroy;
+	const originalDestroy = Sprite_Picture.prototype.destroy;
 	Sprite_Picture.prototype.destroy = function (...args: any[]) {
 		destroyTextPictureBitmap(this.bitmap);
-		_Sprite_Picture_destroy.apply(this, args);
+		originalDestroy.apply(this, args);
 	};
 
-	const _Sprite_Picture_updateBitmap = Sprite_Picture.prototype.updateBitmap;
+	const originalUpdateBitmap = Sprite_Picture.prototype.updateBitmap;
 	Sprite_Picture.prototype.updateBitmap = function (...args: any[]) {
-		_Sprite_Picture_updateBitmap.apply(this, args);
+		originalUpdateBitmap.apply(this, args);
 		if (this.visible && this._pictureName === "") {
 			const picture = this.picture();
 			const text = picture ? picture.mzkp_text || "" : "";

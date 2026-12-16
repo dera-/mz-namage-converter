@@ -3,17 +3,19 @@ import { Graphics } from "../core/Graphics";
 import { Sprite } from "../core/Sprite";
 import { Utils } from "../core/Utils";
 import { AudioManager } from "../managers/AudioManager";
-import { BakedEffect, EffectManager } from "../managers/EffectManager";
+import type { BakedEffect } from "../managers/EffectManager";
+import { EffectManager } from "../managers/EffectManager";
 import { Point } from "../PIXI/Point";
 // RPG Maker MZ 1.9.0 logic, with Akashic platform adapters.
 
 export class Sprite_Animation extends Sprite {
-	private _baked: BakedEffect;
 	static _checker1: any;
 
 	static _checker2: any;
 
 	[key: string]: any;
+
+	private _baked: BakedEffect;
 
 	constructor(...args: any[]) {
 		super(...args);
@@ -111,23 +113,6 @@ export class Sprite_Animation extends Sprite {
 		}
 	}
 
-	private updateParticles(): void {
-		this._pendingFrames += 60 / g.game.fps;
-		if (this._frameIndex > 0 && this._frameIndex + 1 < this._effectDuration && !EffectManager.shouldSample()) {
-			EffectManager.deferRedraw = true;
-			return;
-		}
-		this._effectContext.update(this._pendingFrames);
-		this._pendingFrames = 0;
-		if (this._handle?.exists) {
-			this.updateEffectGeometry();
-		} else {
-			// Native particles can expire before later sounds, flashes or the gameplay wait.
-			EffectManager.releasePlayback(this._animation.effectName, this._effectContext, this._effect);
-			this._effectContext = this._effect = this._handle = null;
-		}
-	}
-
 	canStart(..._args: any[]): any {
 		if (this._previous && this.shouldWaitForPrevious()) {
 			return !this._previous.isPlaying();
@@ -218,13 +203,20 @@ export class Sprite_Animation extends Sprite {
 			if (!frame) return true;
 			const pos = this.targetPosition();
 			const units = this._viewportSize / (2 * (1 + (10 * this._viewportSize) / Graphics.height));
-			const scale = units * this._animation.scale / (100 * this._baked.units);
-			const sx = g.game.width / Graphics.width, sy = g.game.height / Graphics.height;
+			const scale = (units * this._animation.scale) / (100 * this._baked.units);
+			const sx = g.game.width / Graphics.width,
+				sy = g.game.height / Graphics.height;
 			const image = g.game.assets[frame.asset] as g.ImageAsset;
 			renderer.save();
 			// targetPosition already includes the plugin's layout scale.
-			renderer.setTransform([sx * scale * (this._mirror ? -1 : 1), 0, 0, sy * scale,
-				sx * (pos.x + this._animation.offsetX), sy * (pos.y + this._animation.offsetY)]);
+			renderer.setTransform([
+				sx * scale * (this._mirror ? -1 : 1),
+				0,
+				0,
+				sy * scale,
+				sx * (pos.x + this._animation.offsetX),
+				sy * (pos.y + this._animation.offsetY)
+			]);
 			renderer.drawImage(image.asSurface(), frame.sx, frame.sy, frame.w, frame.h, frame.x, frame.y);
 			renderer.restore();
 			return true;
@@ -241,7 +233,7 @@ export class Sprite_Animation extends Sprite {
 			this._handle.setLocation(
 				(pos.x + this._animation.offsetX - Graphics.width / 2) / units,
 				-(pos.y + this._animation.offsetY - Graphics.height / 2) / units,
-				0,
+				0
 			);
 			EffectManager.render(renderer, context);
 		}
@@ -260,6 +252,23 @@ export class Sprite_Animation extends Sprite {
 		pos.x /= this._targets.length;
 		pos.y /= this._targets.length;
 		return pos;
+	}
+
+	private updateParticles(): void {
+		this._pendingFrames += 60 / g.game.fps;
+		if (this._frameIndex > 0 && this._frameIndex + 1 < this._effectDuration && !EffectManager.shouldSample()) {
+			EffectManager.deferRedraw = true;
+			return;
+		}
+		this._effectContext.update(this._pendingFrames);
+		this._pendingFrames = 0;
+		if (this._handle?.exists) {
+			this.updateEffectGeometry();
+		} else {
+			// Native particles can expire before later sounds, flashes or the gameplay wait.
+			EffectManager.releasePlayback(this._animation.effectName, this._effectContext, this._effect);
+			this._effectContext = this._effect = this._handle = null;
+		}
 	}
 }
 Sprite_Animation._checker1 = null;

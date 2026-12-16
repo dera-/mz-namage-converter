@@ -275,7 +275,7 @@ export class TouchInput {
 		this._screenPressed = false;
 		this._onRelease(
 			Graphics.pageToCanvasX(event.point.x + event.startDelta.x),
-			Graphics.pageToCanvasY(event.point.y + event.startDelta.y),
+			Graphics.pageToCanvasY(event.point.y + event.startDelta.y)
 		);
 		delete this._currentTouchedPointers[event.pointerId];
 	}

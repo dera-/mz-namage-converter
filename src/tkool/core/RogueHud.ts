@@ -15,6 +15,10 @@ export function installRogueHudRendering(scene: any): void {
 	const update = proto.update;
 	proto.update = function () {
 		if (!this.run?.battle || !this.enemies?.length) return update.call(this);
-		Sprite.batchEnemyFlashes(this.enemies, () => update.call(this), () => !!this.run?.battle);
+		Sprite.batchEnemyFlashes(
+			this.enemies,
+			() => update.call(this),
+			() => !!this.run?.battle
+		);
 	};
 }

@@ -1,7 +1,7 @@
 // 通常このファイルを編集する必要はありません。ゲームの処理は main.js に記述してください
 import { main } from "./main";
-import { StartupScreen } from "./tkool";
 import type { GameMainParameterObject } from "./parameterObject";
+import { StartupScreen } from "./tkool";
 
 export = (originalParam: g.GameMainParameterObject): void => {
 	const param: any = {} as GameMainParameterObject;

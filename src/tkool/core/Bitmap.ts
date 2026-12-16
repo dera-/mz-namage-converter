@@ -1,6 +1,6 @@
-import { readWebGLPixels, writeWebGLPixels } from "./SurfacePixels";
 import { BitmapContext } from "./BitmapContext";
 import { Graphics } from "./Graphics";
+import { readWebGLPixels, writeWebGLPixels } from "./SurfacePixels";
 import { Utils } from "./Utils";
 
 declare const console: any;
@@ -70,10 +70,17 @@ function registerFont(fontSize: number, fontColor: string, strokeColor: string, 
 }
 
 // NOTE: フォントサイズが指定値以上、かつ最も小さい Font を返します。
-function getFont(fontSize: number, fontColor: string = "#ffffff", strokeColor: string = "rgba(0, 0, 0, 0.5)", strokeWidth: number = 4): g.DynamicFont {
+function getFont(
+	fontSize: number,
+	fontColor: string = "#ffffff",
+	strokeColor: string = "rgba(0, 0, 0, 0.5)",
+	strokeWidth: number = 4
+): g.DynamicFont {
 	// Rasterize at the requested size: shrinking a larger cached glyph makes
 	// small HUD text lose detail, especially when the whole game is scaled down.
-	const font = fontMap.find(e => e.size === fontSize && e.fontColor === fontColor && e.strokeColor === strokeColor && e.strokeWidth === strokeWidth);
+	const font = fontMap.find(
+		e => e.size === fontSize && e.fontColor === fontColor && e.strokeColor === strokeColor && e.strokeWidth === strokeWidth
+	);
 	return font ?? registerFont(fontSize, fontColor, strokeColor, strokeWidth);
 }
 registerFont(24, "#ffffff", "rgba(0, 0, 0, 0.5)");
@@ -102,76 +109,6 @@ type HudCommand =
 	| ["text", number, number, string, string, number, ...Parameters<Bitmap["drawText"]>];
 
 export class Bitmap {
-	// Opt-in for HUD layers rebuilt from a full clear, static images, text and rectangles.
-	// Keep the actual MZ draw routine running so layout and hit testing stay current.
-	private _hudCommands: HudCommand[] = null;
-	private _previousHud: HudCommand[] = null;
-
-	static redrawHud(layers: Bitmap[], draw: () => void): void {
-		if (layers.some(layer => !layer || layer._hudCommands)) return draw();
-		for (const layer of layers) layer._hudCommands = [];
-		try {
-			draw();
-			for (const layer of layers) layer._commitHud();
-		} finally {
-			for (const layer of layers) layer._hudCommands = null;
-		}
-	}
-
-	private _commitHud(): void {
-		const commands = this._hudCommands;
-		this._hudCommands = null;
-		if (!commands.length) return;
-		const prev = this._previousHud;
-		if (prev && prev.length === commands.length && commands.every((cmd, i) => Utils.isArrayEqual(cmd, prev[i]))) return;
-		this._previousHud = null;
-		const { paintOpacity, fontSize, textColor, outlineWidth, outlineColor } = this;
-		try {
-			for (const cmd of commands) {
-				switch (cmd[0]) {
-					case "clear":
-						this.clear();
-						break;
-					case "blt": {
-						const [, , ...args] = cmd;
-						this.blt(...args);
-						break;
-					}
-					case "fill": {
-						const [, opacity, ...args] = cmd;
-						this.paintOpacity = opacity;
-						this.fillRect(...args);
-						break;
-					}
-					case "text": {
-						const [, opacity, size, color, outline, width, ...args] = cmd;
-						this.paintOpacity = opacity;
-						this.fontSize = size;
-						this.textColor = color;
-						this.outlineColor = outline;
-						this.outlineWidth = width;
-						this.drawText(...args);
-						break;
-					}
-				}
-			}
-			if (commands[0][0] === "clear") this._previousHud = commands;
-		} finally {
-			Object.assign(this, { paintOpacity, fontSize, textColor, outlineWidth, outlineColor });
-		}
-	}
-
-	static batchDraw(update: () => void): void {
-		if (batching) return update();
-		batching = true;
-		try {
-			update();
-		} finally {
-			batching = false;
-			flushDraws();
-		}
-	}
-
 	// for iOS. img consumes memory. so reuse it.
 	// Bitmap._reuseImages = [];
 
@@ -190,6 +127,12 @@ export class Bitmap {
 	outlineWidth: number;
 
 	fontBold: boolean = false;
+
+	// Opt-in for HUD layers rebuilt from a full clear, static images, text and rectangles.
+	// Keep the actual MZ draw routine running so layout and hit testing stay current.
+	private _hudCommands: HudCommand[] = null;
+
+	private _previousHud: HudCommand[] = null;
 
 	private _image: g.ImageAsset | null;
 
@@ -216,6 +159,28 @@ export class Bitmap {
 
 	// eslint-disable-next-line @typescript-eslint/naming-convention
 	private __surface: g.Surface;
+
+	static redrawHud(layers: Bitmap[], draw: () => void): void {
+		if (layers.some(layer => !layer || layer._hudCommands)) return draw();
+		for (const layer of layers) layer._hudCommands = [];
+		try {
+			draw();
+			for (const layer of layers) layer._commitHud();
+		} finally {
+			for (const layer of layers) layer._hudCommands = null;
+		}
+	}
+
+	static batchDraw(update: () => void): void {
+		if (batching) return update();
+		batching = true;
+		try {
+			update();
+		} finally {
+			batching = false;
+			flushDraws();
+		}
+	}
 
 	/**
 	 * Loads a image file and returns a new bitmap object.
@@ -893,8 +858,20 @@ export class Bitmap {
 	 */
 	drawText(_text: string | number, x: number, y: number, maxWidth: number, lineHeight: number, align?: string) {
 		if (this._hudCommands) {
-			this._hudCommands.push(["text", this.paintOpacity, this.fontSize, this.textColor, this.outlineColor,
-				this.outlineWidth, _text, x, y, maxWidth, lineHeight, align]);
+			this._hudCommands.push([
+				"text",
+				this.paintOpacity,
+				this.fontSize,
+				this.textColor,
+				this.outlineColor,
+				this.outlineWidth,
+				_text,
+				x,
+				y,
+				maxWidth,
+				lineHeight,
+				align
+			]);
 			return;
 		}
 		this._previousHud = null;
@@ -1274,6 +1251,49 @@ export class Bitmap {
 		this.fillRect(x, y + height - 1, width, 1, color);
 		this.fillRect(x, y, 1, height, color);
 		this.fillRect(x + width - 1, y, 1, height, color);
+	}
+
+	private _commitHud(): void {
+		const commands = this._hudCommands;
+		this._hudCommands = null;
+		if (!commands.length) return;
+		const prev = this._previousHud;
+		if (prev && prev.length === commands.length && commands.every((cmd, i) => Utils.isArrayEqual(cmd, prev[i]))) return;
+		this._previousHud = null;
+		const { paintOpacity, fontSize, textColor, outlineWidth, outlineColor } = this;
+		try {
+			for (const cmd of commands) {
+				switch (cmd[0]) {
+					case "clear":
+						this.clear();
+						break;
+					case "blt": {
+						const [, , ...args] = cmd;
+						this.blt(...args);
+						break;
+					}
+					case "fill": {
+						const [, opacity, ...args] = cmd;
+						this.paintOpacity = opacity;
+						this.fillRect(...args);
+						break;
+					}
+					case "text": {
+						const [, opacity, size, color, outline, width, ...args] = cmd;
+						this.paintOpacity = opacity;
+						this.fontSize = size;
+						this.textColor = color;
+						this.outlineColor = outline;
+						this.outlineWidth = width;
+						this.drawText(...args);
+						break;
+					}
+				}
+			}
+			if (commands[0][0] === "clear") this._previousHud = commands;
+		} finally {
+			Object.assign(this, { paintOpacity, fontSize, textColor, outlineWidth, outlineColor });
+		}
 	}
 
 	private _makeFontNameText() {

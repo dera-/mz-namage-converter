@@ -4,8 +4,6 @@ import { ObservablePoint } from "./ObservablePoint";
 import type { Point } from "./Point";
 import type { Rectangle } from "./Rectangle";
 
-declare const console: any;
-
 interface PixiEntityParameterObject extends g.EParameterObject {
 	container: Container;
 }
@@ -207,7 +205,7 @@ export class Container {
 	initialize(..._args: any[]) {
 		this.pixiEntity = new PixiEntity({
 			scene: g.game.scene(),
-			container: this,
+			container: this
 		});
 		this.parent = null;
 		this.children = [];
@@ -216,23 +214,23 @@ export class Container {
 		this._zIndex = 0;
 		this.z = 0;
 		this._pivot = new ObservablePoint(
-			(subject) => {
+			subject => {
 				this.pixiEntity.x = -1 * subject.x;
 				this.pixiEntity.y = -1 * subject.y;
 				this.modified();
 			},
 			0,
-			0,
+			0
 		);
 
 		this._scale = new ObservablePoint(
-			(subject) => {
+			subject => {
 				this.pixiEntity.scaleX = subject.x;
 				this.pixiEntity.scaleY = subject.y;
 				this.modified();
 			},
 			1,
-			1,
+			1
 		);
 	}
 
@@ -284,7 +282,7 @@ export class Container {
 			return;
 		}
 
-		this.children.forEach((c) => {
+		this.children.forEach(c => {
 			const child = c as any;
 			if (child.updateTransform) {
 				child.updateTransform();
@@ -297,7 +295,7 @@ export class Container {
 			return;
 		}
 
-		this.children.forEach((c) => {
+		this.children.forEach(c => {
 			const child = c as any;
 			if (child.update) {
 				child.update();
@@ -353,7 +351,7 @@ export class Container {
 					y = (dx * Math.sin(angle) + dy * Math.cos(angle)) / (node.scale.y || 1);
 				}
 				return { x, y } as Point;
-			},
+			}
 		};
 	}
 

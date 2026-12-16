@@ -1,8 +1,8 @@
-import { Input } from "./Input";
-import { KeyboardPlugin } from "./KeyboardPlugin";
 import * as hover from "@akashic-extension/akashic-hover-plugin";
 import { Container, ObservablePoint } from "../PIXI";
 import { Graphics } from "./Graphics";
+import { Input } from "./Input";
+import { KeyboardPlugin } from "./KeyboardPlugin";
 import { TouchInput } from "./TouchInput";
 import { Utils } from "./Utils";
 
@@ -44,7 +44,7 @@ export class Stage {
 
 	initialize() {
 		this.scene = new g.Scene({ game: g.game, name: this.constructor.name });
-		this.scene.onOperation.add((event) => {
+		this.scene.onOperation.add(event => {
 			if (event.code === KeyboardPlugin.code) Input.handleKeyboardOperation(event.data);
 		});
 		this._root = new Container();
@@ -55,7 +55,7 @@ export class Stage {
 				anchorX: 0,
 				anchorY: 0,
 				scaleX: g.game.width / Graphics.width,
-				scaleY: g.game.height / Graphics.height,
+				scaleY: g.game.height / Graphics.height
 			});
 			this.scene.append(viewport);
 			this.displayRoot = viewport;
@@ -67,7 +67,7 @@ export class Stage {
 			scene: this.scene,
 			width: g.game.width,
 			height: g.game.height,
-			touchable: true,
+			touchable: true
 		});
 		// 互換性を保つためカーソルの見た目は従来と同じ見た目(default)にする
 		const hoverableE = hover.Converter.asHoverable(this.touchEntity, { cursor: "default" });
@@ -94,23 +94,6 @@ export class Stage {
 		this.scene.append(this.touchEntity);
 	}
 
-	private applyStageScale(point: ObservablePoint): void {
-		// Keep the input layer in screen coordinates. Existing children must also
-		// follow a scale change made after the scene has been populated.
-		if (this.displayRoot === this.snapshotRoot) {
-			const group = new g.E({ scene: this.scene, anchorX: 0, anchorY: 0 });
-			if (this.displayRoot === this.scene) this.scene.insertBefore(group, this.touchEntity);
-			else this.displayRoot.append(group);
-			for (const child of this.children) group.append(child.pixiEntity);
-			this.displayRoot = group;
-		}
-		this._root.scale.set(point.x, point.y);
-		const group = this.displayRoot as g.E;
-		group.scaleX = point.x;
-		group.scaleY = point.y;
-		group.modified();
-	}
-
 	addChild(child: Container) {
 		return this.addChildAt(child, this.children.length);
 	}
@@ -131,5 +114,22 @@ export class Stage {
 
 	removeChild(child: Container): boolean {
 		return !!this._root.removeChild(child);
+	}
+
+	private applyStageScale(point: ObservablePoint): void {
+		// Keep the input layer in screen coordinates. Existing children must also
+		// follow a scale change made after the scene has been populated.
+		if (this.displayRoot === this.snapshotRoot) {
+			const group = new g.E({ scene: this.scene, anchorX: 0, anchorY: 0 });
+			if (this.displayRoot === this.scene) this.scene.insertBefore(group, this.touchEntity);
+			else this.displayRoot.append(group);
+			for (const child of this.children) group.append(child.pixiEntity);
+			this.displayRoot = group;
+		}
+		this._root.scale.set(point.x, point.y);
+		const group = this.displayRoot as g.E;
+		group.scaleX = point.x;
+		group.scaleY = point.y;
+		group.modified();
 	}
 }

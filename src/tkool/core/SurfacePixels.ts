@@ -35,8 +35,7 @@ export function writeWebGLPixels(renderer: g.Renderer, image: any, x: number, y:
 			const source = (row * width + col) * 4,
 				dest = (row * width + col) * 4,
 				alpha = data[source + 3];
-			for (let channel = 0; channel < 3; channel++)
-				bytes[dest + channel] = Math.round((data[source + channel] * alpha) / 255);
+			for (let channel = 0; channel < 3; channel++) bytes[dest + channel] = Math.round((data[source + channel] * alpha) / 255);
 			bytes[dest + 3] = alpha;
 		}
 	shared._commit();

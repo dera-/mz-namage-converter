@@ -5,7 +5,10 @@ export class BitmapContext {
 	globalAlpha: number = 1;
 	private stack: any[] = [];
 	private paths: { x: number; y: number }[][] = [];
-	constructor(private surface: () => g.Surface) {}
+	private surface: () => g.Surface;
+	constructor(surface: () => g.Surface) {
+		this.surface = surface;
+	}
 	save(): void {
 		this.stack.push([this.strokeStyle, this.lineWidth, this.globalAlpha]);
 	}
