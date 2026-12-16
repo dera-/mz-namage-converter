@@ -1,0 +1,2 @@
+# Keep Prettier's TypeScript input consistent across Windows and Linux.
+src/**/*.ts text eol=lf
