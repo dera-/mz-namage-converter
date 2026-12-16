@@ -1,0 +1,73 @@
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const path = require('node:path');
+const fs = require('node:fs');
+const ts = require('typescript');
+require.extensions['.ts'] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'), {compilerOptions:{target:ts.ScriptTarget.ES2018,module:ts.ModuleKind.CommonJS}}).outputText, filename);
+const { convertPlugin } = require('../../skills/convert-tkoolmz-nicolive/scripts/convert-plugins.cjs');
+const { PluginManager } = require('../../src/tkool/managers/PluginManager.ts');
+global.g = {game: {assets: {}, vars: {}, random: {generate: () => 0.25}}};
+const runtime = {PluginManager, $gameVariables: null, Game_Actor: function() {}};
+PluginManager._scriptScope = undefined;
+function run(source, name) {
+ const result = convertPlugin(source, name, path.resolve('.'));
+ const context = {require: id => {assert.equal(id, '../'); return runtime;}, g};
+ vm.runInNewContext('"use strict";\n' + result.code, context, {filename: name+'.js'});
+ return result;
+}
+PluginManager.setParameters('First', {text: 'kept'});
+const result = run(`
+"use strict";
+var Imported = Imported || {};
+Imported.First = true;
+var Shared = {count: 1};
+const pluginName = document.currentScript.src.split('/').pop().replace('.js','');
+PluginManager.registerCommand(pluginName, 'run', function(args) {
+ $gameVariables.setValue(1, Number(args.value) + Shared.count);
+ this.result = PluginManager.parameters(pluginName).text;
+ this.random = Math.randomInt(8);
+});
+Game_Actor.prototype.fromPlugin = function() { return $gameVariables.value; };
+`, 'First');
+assert.deepEqual(result.warnings, []);
+run('var Imported = Imported || {}; if (!Imported.First) throw Error("Missing dependency"); Shared.count += 2;', 'Second');
+const self = {};
+runtime.$gameVariables = {setValue(id,value) {this.value=value;}};
+PluginManager.callCommand(self, 'First', 'run', {value: '10'});
+assert.equal(runtime.$gameVariables.value, 13);
+assert.equal(self.result, 'kept');
+assert.equal(self.random, 2);
+assert.equal(new runtime.Game_Actor().fromPlugin(), 13);
+// New game/load replace the instances: plugin closures must read the current exports.
+runtime.$gameVariables = {setValue(id,value) {this.value=value;}};
+PluginManager.callCommand(self, 'First', 'run', {value: '20'});
+assert.equal(runtime.$gameVariables.value, 23);
+assert.equal(new runtime.Game_Actor().fromPlugin(), 23);
+assert.throws(() => convertPlugin('function (', 'Broken', path.resolve('.')), SyntaxError);
+assert.ok(convertPlugin('document.createElement("div");', 'DOM', path.resolve('.')).warnings.some(s => s.includes('document')));
+assert.ok(convertPlugin('Bitmap = function() {};', 'ReplaceCore', path.resolve('.')).warnings.some(s => s.includes('replacement of runtime binding: Bitmap')));
+assert.throws(() => run('"use strict"; accidentalGlobal = 1;', 'Strict'), /accidentalGlobal/);
+assert.equal(PluginManager.createScriptScope(runtime).Imported.First, true);
+const scope = PluginManager.createScriptScope(runtime);
+run('globalThis.$dataCustom = null; var $dataExtra = null; globalThis.readExtra = () => $dataExtra;', 'CustomDatabase');
+const data = {debugNoTimeLimit:true};
+PluginManager.publishDatabase('$dataCustom', data);
+PluginManager.publishDatabase('$dataExtra', data);
+PluginManager.publishDatabase('$dataUndeclared', data);
+assert.equal(scope.$dataCustom, data);
+assert.equal(scope.readExtra(), data);
+assert.equal(scope.$dataUndeclared, data);
+PluginManager.publishDatabase('$dataCustom', {debugNoTimeLimit:false});
+assert.equal(scope.$dataCustom.debugNoTimeLimit, false);
+PluginManager.publishDatabase('$gameVariables', data);
+assert.equal(scope.$gameVariables, runtime.$gameVariables);
+run('const value = { $gameVariables }; const test = function($gameVariables) { return $gameVariables; }; if (test(7) !== 7 || value.$gameVariables !== $gameVariables) throw Error("Binding mismatch");', 'Shadowing');
+run('const { value: renamed } = { value: 7 }; const obj = { renamed, method(){return renamed;} }; if (obj.method() !== 7) throw Error("Destructuring mismatch");', 'Destructuring');
+console.log('Generated plugin commands, order, shared globals, live runtime bindings, seeded random and diagnostics passed.');
+// Each run() uses a new VM context, just like headless ScriptAssets.
+run('(function(root){root.Rogue={Run:class Run{}};})(typeof globalThis!=="undefined"?globalThis:this);', 'GlobalProducer');
+run('(function(root){const R=root.Rogue;R.Run.prototype.shared=true;})(globalThis);', 'GlobalConsumer');
+assert.equal(new (PluginManager.createScriptScope(runtime).Rogue.Run)().shared,true);
+run('function local(globalThis){return globalThis.value;} if(local({value:7})!==7)throw Error("Shadowed globalThis"); const obj={globalThis:9}; if(obj.globalThis!==9)throw Error("Property name");', 'GlobalShadowing');
+assert.equal(global.Rogue,undefined,'Plugin namespace must not leak to the host global');
+console.log('Cross-VM globalThis sharing and lexical shadowing passed.');

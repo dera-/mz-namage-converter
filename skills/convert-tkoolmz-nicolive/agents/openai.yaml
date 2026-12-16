@@ -1,0 +1,4 @@
+interface:
+  display_name: "ツクールMZ→ニコ生ゲーム変換"
+  short_description: "このMZランタイムで素材・音声・設定を変換し、検証と投稿用ZIP作成まで行います"
+  default_prompt: "$convert-tkoolmz-nicolive を使って、指定したツクールMZゲームをこのランタイムでニコ生ゲームに変換してください。"

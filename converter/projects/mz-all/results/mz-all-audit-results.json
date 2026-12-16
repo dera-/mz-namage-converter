@@ -1,0 +1,90 @@
+[
+  {
+    "name": "event-4",
+    "status": "passed"
+  },
+  {
+    "name": "event-5",
+    "status": "passed"
+  },
+  {
+    "name": "event-6",
+    "status": "passed"
+  },
+  {
+    "name": "event-7",
+    "status": "passed"
+  },
+  {
+    "name": "event-8",
+    "status": "passed"
+  },
+  {
+    "name": "event-9",
+    "status": "passed"
+  },
+  {
+    "name": "event-16",
+    "status": "passed"
+  },
+  {
+    "name": "event-17",
+    "status": "failure",
+    "error": "Error: Frame budget exceeded\n    at until (converter/projects/mz-all/audit-mz-all.cjs:14:169)\n    at async converter/projects/mz-all/audit-mz-all.cjs:23:417\n    at async scenario (converter/projects/mz-all/audit-mz-all.cjs:16:2)\n    at async converter/projects/mz-all/audit-mz-all.cjs:23:38",
+    "faults": [],
+    "scene": "Scene_Battle",
+    "interpreter": {
+      "index": 25,
+      "waitMode": "",
+      "code": 314
+    }
+  },
+  {
+    "name": "map-2",
+    "status": "passed"
+  },
+  {
+    "name": "map-3",
+    "status": "passed"
+  },
+  {
+    "name": "map-4",
+    "status": "passed"
+  },
+  {
+    "name": "map-5",
+    "status": "passed"
+  },
+  {
+    "name": "map-6",
+    "status": "passed"
+  },
+  {
+    "name": "battle-false-0",
+    "status": "passed"
+  },
+  {
+    "name": "battle-false-1",
+    "status": "passed"
+  },
+  {
+    "name": "battle-false-2",
+    "status": "passed"
+  },
+  {
+    "name": "battle-true-0",
+    "status": "passed"
+  },
+  {
+    "name": "battle-true-1",
+    "status": "passed"
+  },
+  {
+    "name": "battle-true-2",
+    "status": "passed"
+  },
+  {
+    "name": "save-load",
+    "status": "passed"
+  }
+]

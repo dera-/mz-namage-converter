@@ -1,0 +1,5 @@
+const fs=require('fs'),path=require('path'),os=require('os'),Module=require('module');
+const helper=path.resolve('skills/convert-tkoolmz-nicolive/scripts/convert.cjs');
+const m=new Module(helper,module);m.filename=helper;m.paths=module.paths;
+m._compile(fs.readFileSync(helper,'utf8').replace('module.exports = {','module.exports = { bundleRuntime,'),helper);
+(async()=>{const state=m.exports.inspect({input:process.argv[3] || 'Project_Sample_Battle',runtime:'.'});const scratch=fs.mkdtempSync(path.join(os.tmpdir(),'battle-rebuild-'));const target=path.resolve(process.argv[2] || 'dist/Project_Sample_Battle_nicolive');try{await m.exports.bundleRuntime(state,scratch,scratch,{'skip-build':true},()=>{},(name,data)=>{if(name==='script/tkool/index.js' || (process.argv[2] && name==='script/main.js'))fs.writeFileSync(path.join(target,name),data);});const zip=path.join(scratch,'game.zip');m.exports.writeZip(target,zip);fs.copyFileSync(zip,target+'.zip');console.log('Updated game bundle and ZIP.');}finally{fs.rmSync(scratch,{recursive:true,force:true});}})().catch(e=>{console.error(e);process.exitCode=1;});

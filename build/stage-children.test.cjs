@@ -1,0 +1,31 @@
+require('./run-mz-tests.cjs');
+const assert=require('node:assert/strict');
+const {Stage,Sprite,Graphics}=require('../src/tkool/index.ts');
+Graphics.resize(g.game.width,g.game.height);
+function stage(){const s=new Stage();s.scene.insertBefore=function(e,target){if(e.parent)e.parent.remove(e);const i=this.children.indexOf(target);this.children.splice(i<0?this.children.length:i,0,e);e.parent=this;};return s;}
+const a=stage(),b=stage(),world=new Sprite(),hud=new Sprite(),ghost=new Sprite();
+assert.deepEqual(a.children,[]);assert.equal(a.addChild(world),world);a.addChild(hud);
+a.addChildAt(ghost,a.children.indexOf(hud));assert.deepEqual(a.children,[world,ghost,hud]);assert.deepEqual(a.scene.children,[world.pixiEntity,ghost.pixiEntity,hud.pixiEntity,a.touchEntity]);
+a.addChildAt(hud,0);assert.deepEqual(a.children,[hud,world,ghost]);assert.deepEqual(a.scene.children,[hud.pixiEntity,world.pixiEntity,ghost.pixiEntity,a.touchEntity]);
+assert.throws(()=>a.addChildAt(new Sprite(),-1),RangeError);assert.throws(()=>a.addChildAt(new Sprite(),4),RangeError);
+b.addChild(ghost);assert.deepEqual(a.children,[hud,world]);assert.equal(a.scene.children.includes(ghost.pixiEntity),false);assert.deepEqual(b.children,[ghost]);
+ghost.destroy();assert.deepEqual(b.children,[]);assert.equal(b.scene.children.includes(ghost.pixiEntity),false);
+assert.equal(a.removeChild(world),true);assert.equal(a.removeChild(world),false);assert.deepEqual(a.children,[hud]);assert.equal(a.scene.children.includes(world.pixiEntity),false);
+console.log('Stage child list: insertion order, reordering, reparenting, invalid indices, removal and destruction passed.');
+
+const scaled=stage(),first=new Sprite(),second=new Sprite();
+scaled.addChild(first);
+assert.equal(scaled.scale.x,1);
+scaled.scale.x=scaled.scale.y=0.8;
+scaled.addChild(second);
+assert.deepEqual(scaled.scene.children,[scaled.displayRoot,scaled.touchEntity]);
+assert.deepEqual(scaled.displayRoot.children,[first.pixiEntity,second.pixiEntity]);
+assert.equal(first.worldTransform.apply({x:800,y:450}).x,640);
+scaled.scale.set(0.5,0.75);
+assert.equal(scaled.displayRoot.scaleX,0.5);
+assert.equal(scaled.displayRoot.scaleY,0.75);
+scaled.scale={x:1,y:1};
+assert.equal(scaled.displayRoot.scaleY,1);
+assert.equal(scaled.removeChild(first),true);
+assert.deepEqual(scaled.displayRoot.children,[second.pixiEntity]);
+console.log('Stage scale: existing and new children, input layer, world transform and reset passed.');

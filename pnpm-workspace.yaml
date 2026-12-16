@@ -1,0 +1,9 @@
+minimumReleaseAge: 10080
+supportedArchitectures:
+  os:
+    - linux
+    - win32
+  cpu:
+    - x64
+  libc:
+    - glibc

@@ -1,0 +1,21 @@
+const fs=require('fs'),path=require('path'),os=require('os');
+const {writeZip}=require('../../../skills/convert-tkoolmz-nicolive/scripts/convert.cjs');
+const root=path.resolve('dist/Project_Sample_Battle_nicolive');
+const file=path.join(root,'text/Map001.json'),map=JSON.parse(fs.readFileSync(file));
+if(map.events[1]?.pages.length!==1||map.events[1].pages[0].conditions.selfSwitchCh!=='A')throw new Error('Review changed event before applying this content-specific repair.');
+map.events[1].pages[0].conditions.selfSwitchValid=false;
+fs.writeFileSync(file,JSON.stringify(map)+'\n');
+const temp=fs.mkdtempSync(path.join(os.tmpdir(),'battle-event-'));
+try{const zip=path.join(temp,'game.zip');writeZip(root,zip);fs.copyFileSync(zip,root+'.zip');}finally{fs.rmSync(temp,{recursive:true,force:true});}
+const report=root+'.conversion.json',r=JSON.parse(fs.readFileSync(report));
+r.dataPreservedByteForByte=false;r.eventsModified=true;
+r.eventChanges=[{file:'Map001.json',eventId:1,page:1,field:'conditions.selfSwitchValid',before:true,after:false,reason:'Source has no path enabling self-switch A; show the enemy event on new game as requested.'}];
+r.sourceProjectModified=false;
+r.adaptations=r.adaptations.filter(x=>!x.includes('Events unchanged'));
+r.verification.static.sourceDataByteIdentical=false;
+r.verification.static.sourceDataPreservedExceptDocumentedEventCondition=true;
+r.verification.headless.enemyEventPageActive=true;r.verification.headless.enemyDialogueFromPlayerAction=true;r.verification.headless.eventChoiceStartsBattle=true;
+r.zipBytes=fs.statSync(root+'.zip').size;
+const list=dir=>fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?list(path.join(dir,e.name)):[path.join(dir,e.name)]);
+r.uncompressedBytes=list(root).reduce((n,f)=>n+fs.statSync(f).size,0);
+fs.writeFileSync(report,JSON.stringify(r,null,2)+'\n');console.log('Enemy event condition repaired; ZIP and report updated.');

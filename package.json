@@ -1,0 +1,66 @@
+{
+  "name": "mz-namage-converter",
+  "version": "1.0.0",
+  "description": "RPGツクールMZのゲームをニコ生ゲームに変換するコマンドとAkashic Engine用ランタイム",
+  "main": "./dist/mz-namage-converter/game/script/_bootstrap.js",
+  "scripts": {
+    "prepare": "npm run build",
+    "build": "npm run build:runtime && node build/build.js",
+    "build:runtime": "node node_modules/rimraf/bin.js ./script && node node_modules/typescript/bin/tsc",
+    "test": "npm run format && npm run lint && npm run test:runtime",
+    "lint": "npm run lint:eslint && npm run lint:textlint",
+    "lint:eslint": "eslint -c .eslintrc \"src/**/*.ts\"",
+    "lint:textlint": "textlint -f pretty-error ./",
+    "format": "npm run format:prettier && npm run format:eslint",
+    "format:prettier": "prettier --write \"src/**/*.ts\" --config prettier.config.json",
+    "format:eslint": "eslint -c .eslintrc \"src/**/*.ts\" --fix",
+    "release": "node build/release.js",
+    "test:runtime": "node build/run-mz-tests.cjs",
+    "convert:mz": "node converter/convert-mz.cjs",
+    "test:convert:mz": "node skills/convert-tkoolmz-nicolive/scripts/test-converter.cjs && node converter/tests/convert-plugins.test.cjs",
+    "test:compression": "node converter/tests/compress-assets.test.cjs",
+    "test:effekseer": "node build/effekseer.test.cjs",
+    "test:render-input": "node build/runtime-render-input.test.cjs",
+    "test:pictures-movies": "node build/picture-movie.test.cjs && node converter/tests/convert-movies.test.cjs"
+  },
+  "author": "dera-",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dera-/mz-namage-converter.git"
+  },
+  "files": [
+    "dist/mz-namage-converter",
+    "package.json",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "devDependencies": {
+    "@akashic/akashic-cli-scan": "^0.16.16",
+    "@akashic/akashic-engine": "^3.17.0",
+    "@akashic/eslint-config": "^1.1.1",
+    "@typescript-eslint/eslint-plugin": "^5.62.0",
+    "archiver": "^5.3.1",
+    "browserify": "^17.0.0",
+    "eslint": "^8.46.0",
+    "eslint-config-prettier": "^8.9.0",
+    "eslint-plugin-import": "^2.28.0",
+    "eslint-plugin-prettier": "^5.0.0",
+    "marked": "^5.1.0",
+    "prettier": "^3.0.0",
+    "rimraf": "~2.6.2",
+    "sharp": "0.34.5",
+    "shelljs": "^0.8.5",
+    "textlint": "^13.3.3",
+    "textlint-rule-max-ten": "^4.0.4",
+    "textlint-rule-no-mix-dearu-desumasu": "^5.0.0",
+    "typescript": "^4.9.5"
+  },
+  "dependencies": {
+    "@akashic-extension/akashic-hover-plugin": "^3.2.2",
+    "@akashic-extension/effekseer-for-akashic-engine": "1.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
