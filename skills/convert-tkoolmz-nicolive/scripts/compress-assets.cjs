@@ -245,7 +245,8 @@ async function compressAssets(
 	audioSources,
 	mode = "auto",
 	onProgress = () => {},
-	runtimeDirectory = process.cwd()
+	runtimeDirectory = process.cwd(),
+	afterImages
 ) {
 	const size = () => files(root).reduce((n, f) => n + fs.statSync(f).size, 0),
 		beforeBytes = size(),
@@ -277,6 +278,8 @@ async function compressAssets(
 			encoding
 		});
 	}
+	// Atlas pixels must match the individually optimized images. Never quantize them twice.
+	if (afterImages) await afterImages();
 	const afterImagesBytes = size(),
 		audio = [],
 		passes = [];

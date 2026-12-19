@@ -143,10 +143,16 @@ function inspect(options) {
  const compressionMode = options.compression ?? (mobile ? 'converter' : 'auto');
  const projectLimits = path.join(input, 'mobile-image-limits.json');
  let imageLimitsFile = options['image-limits'] ? path.resolve(options['image-limits']) : null;
- if (mobile && !imageLimitsFile) {
-  if (fs.existsSync(projectLimits)) imageLimitsFile = projectLimits;
-  else if (plugins.some(p => p.status && p.name === 'RogueHUD')) {
-   imageLimitsFile = path.join(runtime, 'converter', 'config', 'dungeon-image-limits.json');
+ if (mobile && !imageLimitsFile && fs.existsSync(projectLimits)) imageLimitsFile = projectLimits;
+ const mobileFile = path.join(input, 'mobile-assets.json');
+ const mobileAssets = !mobile ? undefined : fs.existsSync(mobileFile) ? json(mobileFile) : options.mobileAssets;
+ if (mobileAssets !== undefined) {
+  const {atlasDirectory, preload = []} = mobileAssets ?? {};
+  const imagePath = file => typeof file === 'string' && file.startsWith('img/') &&
+   !file.includes('\\') && file.split('/').every(part => part && part !== '.' && part !== '..');
+  if (typeof atlasDirectory !== 'string' || !atlasDirectory.endsWith('/') ||
+      !imagePath(atlasDirectory.slice(0, -1)) || !Array.isArray(preload) || !preload.every(imagePath)) {
+   throw new Error('Invalid mobile-assets.json: expected atlasDirectory like img/buttons/ and an optional preload array of image paths.');
   }
  }
  const imageLimits = imageLimitsFile ? json(imageLimitsFile) : {};
@@ -163,7 +169,7 @@ function inspect(options) {
  const width = positive(Number(community.screenWidth) > 0 ? community.screenWidth : system.advanced.screenWidth || 816, 'screen width');
  const height = positive(Number(community.screenHeight) > 0 ? community.screenHeight : system.advanced.screenHeight || 624, 'screen height');
  return { input, runtime, system, movieSources, dataFiles, plugins, pluginPlan, images, audio, width, height, effekseerEnabled: effekseerEnabled && !bakeEffects, effectFiles, wasmPath, rankingEnabled, timeLimit, scoreVariable, maxBytes,
-  report: { mobile, bakeEffects, effectFps, compressionMode, imageLimitsFile, imageLimits, pluginConversions: pluginPlan.map(({name, mode}) => ({name, mode})), source: input, runtime, gameTitle: system.gameTitle, activePlugins: plugins.filter(p => p.status).map(p => p.name), dataFileCount: dataFiles.length, mapCount: dataFiles.filter(n => /^Map\d+\.json$/.test(n)).length, images: images.length, imageBytes, audioGroups: audio.size, featureUse, movieCount: movieSources.length, movieEncoding: movieSources.length ? 'PNG frame sheets and optional OGG/AAC audio' : null, effekseerEnabled: effekseerEnabled && !bakeEffects, adaptations: options['omit-effekseer'] ? ['Effekseer visuals omitted in output; animation sounds and flashes retained.'] : [], rankingEnabled, scoreVariable, timeLimit, renderers: ['webgl', 'canvas'], blockers, warnings } };
+  report: { mobile, mobileAssets, bakeEffects, effectFps, compressionMode, imageLimitsFile, imageLimits, pluginConversions: pluginPlan.map(({name, mode}) => ({name, mode})), source: input, runtime, gameTitle: system.gameTitle, activePlugins: plugins.filter(p => p.status).map(p => p.name), dataFileCount: dataFiles.length, mapCount: dataFiles.filter(n => /^Map\d+\.json$/.test(n)).length, images: images.length, imageBytes, audioGroups: audio.size, featureUse, movieCount: movieSources.length, movieEncoding: movieSources.length ? 'PNG frame sheets and optional OGG/AAC audio' : null, effekseerEnabled: effekseerEnabled && !bakeEffects, adaptations: options['omit-effekseer'] ? ['Effekseer visuals omitted in output; animation sounds and flashes retained.'] : [], rankingEnabled, scoreVariable, timeLimit, renderers: ['webgl', 'canvas'], blockers, warnings } };
 }
 function createManifest(state, assets) {
  const environment = { 'sandbox-runtime': '3' };
@@ -194,11 +200,17 @@ function outputPaths(options, state) {
 }
 function command(program, args, options = {}) { return cp.execFileSync(program, args, { windowsHide: true, ...options }); }
 async function bundleRuntime(state, staged, scratch, options, add, put) {
- if (!options['skip-build']) command(process.execPath, [path.join(state.runtime, 'node_modules/typescript/bin/tsc'), '--project', path.join(state.runtime, 'tsconfig.json')], { cwd: state.runtime, stdio: 'inherit' });
+ const compact = options.mobile && !options['skip-build'];
+ const compiled = compact ? path.join(scratch, 'compiled') : path.join(state.runtime, 'script');
+ if (options.mobile && options['skip-build'] && state.report.mobileAssets &&
+     !fs.readFileSync(path.join(compiled, 'tkool/core/Bitmap.js'), 'utf8').includes('mobileRegions')) {
+  throw new Error('Rebuild the runtime without --skip-build before using mobile UI atlases.');
+ }
+ if (!options['skip-build']) command(process.execPath, [path.join(state.runtime, 'node_modules/typescript/bin/tsc'), '--project', path.join(state.runtime, 'tsconfig.json'), ...(compact ? ['--outDir', compiled, '--removeComments'] : [])], { cwd: state.runtime, stdio: 'inherit' });
  const build = path.join(scratch, 'runtime-build');
  fs.mkdirSync(build, { recursive: true });
- fs.cpSync(path.join(state.runtime, 'script/tkool'), path.join(build, 'script/tkool'), { recursive: true });
- fs.copyFileSync(path.join(state.runtime, 'script/createStandardBuiltinObjectExtensions.js'), path.join(build, 'script/createStandardBuiltinObjectExtensions.js'));
+ fs.cpSync(path.join(compiled, 'tkool'), path.join(build, 'script/tkool'), { recursive: true });
+ fs.copyFileSync(path.join(compiled, 'createStandardBuiltinObjectExtensions.js'), path.join(build, 'script/createStandardBuiltinObjectExtensions.js'));
  const hover = path.join(build, 'node_modules/@akashic-extension/akashic-hover-plugin');
  fs.mkdirSync(hover, { recursive: true });
  fs.cpSync(path.join(state.runtime, 'node_modules/@akashic-extension/akashic-hover-plugin/lib'), path.join(hover, 'lib'), { recursive: true });
@@ -237,7 +249,9 @@ async function bundleRuntime(state, staged, scratch, options, add, put) {
    const parts = relative.split(path.sep); copyDependency(parts[0].startsWith('@') ? parts.slice(0, 2).join('/') : parts[0]);
    builtins[key] = path.join(build, 'node_modules', relative);
   }
-  const buffer = await new Promise((resolve, reject) => browserify({ builtins, basedir: build, entries: [path.join(build, 'script/tkool/index.js')], standalone: 'MzNamageConverter' }).bundle((err, result) => err ? reject(err) : resolve(result)));
+  const bundler = browserify({ builtins, basedir: build, entries: [path.join(build, 'script/tkool/index.js')], standalone: 'MzNamageConverter' });
+  if (options.mobile && state.report.bakeEffects) bundler.ignore('@akashic-extension/effekseer-for-akashic-engine');
+  const buffer = await new Promise((resolve, reject) => bundler.bundle((err, result) => err ? reject(err) : resolve(result)));
   put('script/tkool/index.js', buffer); add('index', { type: 'script', path: 'script/tkool/index.js', global: true });
  } finally { Module._resolveFilename = originalResolve; }
  for (const name of ['_bootstrap', 'main', 'createStandardBuiltinObjectExtensions']) {
@@ -245,12 +259,12 @@ async function bundleRuntime(state, staged, scratch, options, add, put) {
   let prefix = '';
   if (name === 'main' && state.report.effectFps === 30) prefix += 'require("./tkool").EffectManager.effectFps = 30;\n';
   if (name === 'main' && options['omit-effekseer']) prefix += 'require("./tkool").EffectManager.load = function () { return null; };\n';
-  put(relative, Buffer.concat([Buffer.from(prefix), fs.readFileSync(path.join(state.runtime, relative))]));
+  put(relative, Buffer.concat([Buffer.from(prefix), fs.readFileSync(path.join(compiled, name + '.js'))]));
   add(name, { type: 'script', path: relative, global: true });
  }
  for (const plugin of state.pluginPlan) {
   const relative = 'script/tkool/plugins/' + plugin.name + '.js';
-  put(relative, plugin.mode === 'generated' ? plugin.code : fs.readFileSync(path.join(state.runtime, relative))); add(plugin.name, { type: 'script', path: relative, global: true });
+  put(relative, plugin.mode === 'generated' ? plugin.code : fs.readFileSync(path.join(compiled, 'tkool/plugins', plugin.name + '.js'))); add(plugin.name, { type: 'script', path: relative, global: true });
  }
  if (fs.existsSync(path.join(state.runtime, 'LICENSE'))) put('LICENSE.txt', fs.readFileSync(path.join(state.runtime, 'LICENSE')));
  for (const name of ['LICENSE', 'LICENSE-Effekseer']) {
@@ -281,8 +295,12 @@ async function resizeImages(runtime, assets, read, put, limits) {
  return changes;
 }
 
-async function convert(options) {
+async function convert(options, preparePlugins) {
  const state = inspect(options);
+ if (preparePlugins) {
+  preparePlugins(state.pluginPlan);
+  state.report.customPlugins = true;
+ }
  if (options['audit-only']) { console.log(JSON.stringify(state.report, null, 2)); return state.report; }
  if (state.report.blockers.length) throw new Error(state.report.blockers.join('\n'));
  const paths = outputPaths(options, state);
@@ -334,7 +352,19 @@ async function convert(options) {
   put('game.json', text);
   const audioSources=new Map([...state.audio].map(([stem,name])=>['assets/'+stem,path.join(state.input,name)]));
   for(const movie of state.movieSources){const id='movie_'+crypto.createHash('sha256').update(movie.name).digest('hex').slice(0,16);audioSources.set('assets/movies/'+id,movie.file);}
-  const compression=await require('./compress-assets.cjs').compressAssets(staged,assets,state.maxBytes,scratch,audioSources,state.report.compressionMode,message=>console.error(message),state.runtime);
+  const packUi = options.mobile && state.report.mobileAssets ? async () => {
+   const {regions, ...stats} = await require('./mobile-ui.cjs').packUi(staged, assets, createRequire(path.join(state.runtime,'package.json'))('sharp'), state.report.mobileAssets.atlasDirectory);
+   // Start known first-screen requests in parallel with the database. Don't
+   // delay the title or change when time-critical sounds become available.
+   const preload = Object.keys(assets).filter(id => id === 'mobile_ui' ||
+    (assets[id].type === 'image' && state.report.mobileAssets.preload?.includes(assets[id].path.slice('assets/'.length))));
+   state.report.mobileUi = {...stats, preload};
+   fs.appendFileSync(path.join(staged, 'script/main.js'),
+    '\nrequire("./tkool").Bitmap.mobileRegions = '+JSON.stringify(regions || {})+';\n'+
+    'require("./tkool").StartupScreen.preload = '+JSON.stringify(preload)+';\n');
+   put('game.json', JSON.stringify(manifest));
+  } : undefined;
+  const compression=await require('./compress-assets.cjs').compressAssets(staged,assets,state.maxBytes,scratch,audioSources,state.report.compressionMode,message=>console.error(message),state.runtime,packUi);
   const bytes = compression.afterBytes;
   if (bytes > state.maxBytes) throw new Error('Game still exceeds budget after compression: ' + bytes + ' > ' + state.maxBytes + ' (before: '+compression.beforeBytes+', saved: '+compression.savedBytes+'). Image dimensions and required assets were retained. Mode: '+compression.mode+'. Largest files: '+compression.largestFiles.map(f=>f.path+'='+f.bytes).join(', ')+'. Reduce source media or select assets explicitly; source files were not changed.');
   const stagedZip = path.join(scratch, 'game.zip');

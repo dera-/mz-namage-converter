@@ -108,7 +108,17 @@ type HudCommand =
 	| ["fill", number, ...Parameters<Bitmap["fillRect"]>]
 	| ["text", number, number, string, string, number, ...Parameters<Bitmap["drawText"]>];
 
+interface UiRegion {
+	id: string;
+	sheet: string;
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+}
+
 export class Bitmap {
+	static mobileRegions: Record<string, UiRegion> = null;
 	// for iOS. img consumes memory. so reuse it.
 	// Bitmap._reuseImages = [];
 
@@ -134,7 +144,8 @@ export class Bitmap {
 
 	private _previousHud: HudCommand[] = null;
 
-	private _image: g.ImageAsset | null;
+	private _image: Pick<g.ImageAsset, "id" | "width" | "height" | "asSurface"> | null;
+	private _atlas: { surface: g.Surface; region: UiRegion };
 
 	private _url: string;
 
@@ -394,7 +405,7 @@ export class Bitmap {
 
 	get context(): any {
 		flushDraws();
-		if (this._image && this.__surface === this._image.asSurface()) this._createCanvas();
+		if (this._image && (this._atlas || this.__surface === this._image.asSurface())) this._createCanvas();
 		const renderer = this._surface.renderer() as any;
 		if (
 			renderer.context &&
@@ -463,6 +474,7 @@ export class Bitmap {
 		// this._baseTexture.height = height;
 
 		if (this.__surface && this.__surface !== this._image?.asSurface()) this.__surface.destroy();
+		this._atlas = null;
 		this.__surface = g.game.resourceFactory.createSurface(width, height);
 	}
 
@@ -483,7 +495,7 @@ export class Bitmap {
 	blt(source: Bitmap, sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw?: number, dh?: number) {
 		if (this._hudCommands) {
 			// Never assume a mutable or still-loading bitmap has the same pixels.
-			const asset = source._image && source.__surface === source._image.asSurface() ? source._image : {};
+			const asset = source._image && (source._atlas || source.__surface === source._image.asSurface()) ? source._image : {};
 			this._hudCommands.push(["blt", asset, source, sx, sy, sw, sh, dx, dy, dw, dh]);
 			return;
 		}
@@ -500,9 +512,11 @@ export class Bitmap {
 		dw = dw || sw;
 		dh = dh || sh;
 		if (sx >= 0 && sy >= 0 && sw > 0 && sh > 0 && dw > 0 && dh > 0 && sx + sw <= source.width && sy + sh <= source.height) {
+			const atlas = source._atlas;
 			drawOn(this._surface.renderer(), renderer => {
 				renderer.transform([dw / sw, 0, 0, dh / sh, dx, dy]);
-				renderer.drawImage(source._surface, sx, sy, sw, sh, 0, 0);
+				if (atlas) renderer.drawImage(atlas.surface, atlas.region.x + sx, atlas.region.y + sy, sw, sh, 0, 0);
+				else renderer.drawImage(source._surface, sx, sy, sw, sh, 0, 0);
 			});
 			this._setDirty();
 		}
@@ -564,7 +578,7 @@ export class Bitmap {
 		// }
 		// return result;
 
-		if (this.__surface === this._image?.asSurface()) {
+		if (this._atlas || this.__surface === this._image?.asSurface()) {
 			this._createCanvas();
 		}
 		const renderer = this._surface.renderer();
@@ -976,7 +990,7 @@ export class Bitmap {
 	 */
 	adjustTone(r: number, g: number, b: number) {
 		if ((r || g || b) && this.width > 0 && this.height > 0) {
-			if (this.__surface === this._image?.asSurface()) this._createCanvas();
+			if (this._atlas || this.__surface === this._image?.asSurface()) this._createCanvas();
 			const renderer = this._surface.renderer();
 			const imageData = readImageData(renderer, 0, 0, this.width, this.height);
 			if (imageData) {
@@ -1049,7 +1063,7 @@ export class Bitmap {
 
 		if (offset && this.width > 0 && this.height > 0) {
 			offset = ((offset % 360) + 360) % 360;
-			if (this.__surface === this._image?.asSurface()) this._createCanvas();
+			if (this._atlas || this.__surface === this._image?.asSurface()) this._createCanvas();
 			const surface = this._surface;
 			const renderer = surface.renderer();
 			const imageData = readImageData(renderer, 0, 0, this.width, this.height);
@@ -1121,7 +1135,7 @@ export class Bitmap {
 		tempRenderer.drawImage(this._surface, 0, 0, w, h, 0, 0);
 		tempRenderer.end();
 
-		if (this.__surface === this._image?.asSurface()) this._createCanvas();
+		if (this._atlas || this.__surface === this._image?.asSurface()) this._createCanvas();
 		const renderer = this._surface.renderer();
 		renderer.save();
 		renderer.fillRect(0, 0, w, h, "black");
@@ -1156,7 +1170,7 @@ export class Bitmap {
 			case "decryptCompleted":
 				this._loadingState = "loaded";
 
-				if (!this._surface) this._createBaseTexture(this._image);
+				if (this._atlas || !this._surface) this._createBaseTexture(this._image);
 				this._setDirty();
 				this._callLoadListeners();
 				break;
@@ -1205,6 +1219,7 @@ export class Bitmap {
 	// eslint-disable-next-line @typescript-eslint/naming-convention
 	_akashic_destroy(): void {
 		flushDraws();
+		this._atlas = null;
 		if (this.__surface && this.__surface !== this._image?.asSurface()) this.__surface.destroy();
 		this.__surface = null;
 
@@ -1238,6 +1253,10 @@ export class Bitmap {
 	// 	},
 
 	get _surface() {
+		if (this._atlas) {
+			this.__surface = this._image.asSurface();
+			this._atlas = null;
+		}
 		if (!this.__surface) this._createCanvas();
 		return this.__surface;
 	}
@@ -1410,7 +1429,8 @@ export class Bitmap {
 
 		this._url = url;
 		this._loadingState = "requesting";
-		const aid = g.game._assetManager.resolvePatternsToAssetIds([`/assets/${url}`])[0];
+		const region = Bitmap.mobileRegions?.[url];
+		const aid = region?.sheet ?? g.game._assetManager.resolvePatternsToAssetIds([`/assets/${url}`])[0];
 		// ここでハンドリングしないと requestAssets メソッドの呼び出し時に例外が飛ぶ、且つ例外が飛ぶとオリジナルのコードの addEventListener("error", ...) にあたる処理と異なる動作になってしまう
 		if (aid === undefined) {
 			console.error(`Bitmap#_requestImage(): ${url} is not found`);
@@ -1426,8 +1446,31 @@ export class Bitmap {
 				this._onError();
 			},
 			_onAssetLoad: asset => {
-				this._image = asset as g.ImageAsset;
-				this.__surface = this._image.asSurface();
+				const image = asset as g.ImageAsset;
+				if (region) {
+					const surface = image.asSurface();
+					this._atlas = { surface, region };
+					// HUD blits use the sheet directly. A sprite or pixel operation needs an isolated original.
+					let slice: g.Surface;
+					this._image = {
+						id: region.id,
+						width: region.width,
+						height: region.height,
+						asSurface: () => {
+							if (!slice) {
+								slice = g.game.resourceFactory.createSurface(region.width, region.height);
+								const renderer = slice.renderer();
+								renderer.begin();
+								renderer.drawImage(surface, region.x, region.y, region.width, region.height, 0, 0);
+								renderer.end();
+							}
+							return slice;
+						}
+					};
+				} else {
+					this._image = image;
+					this.__surface = image.asSurface();
+				}
 				this._onLoad();
 			}
 		});
@@ -1435,6 +1478,7 @@ export class Bitmap {
 
 	private _createCanvas(width?: number, height?: number): void {
 		flushDraws();
+		this._atlas = null;
 		// this.__canvas = this.__canvas || document.createElement('canvas');
 		// this.__context = this.__canvas.getContext('2d');
 

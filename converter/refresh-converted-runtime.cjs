@@ -3,6 +3,9 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),vm=r
 const {inspect,bundleRuntime,writeZip}=require('../skills/convert-tkoolmz-nicolive/scripts/convert.cjs');
 const input=path.resolve(process.argv[2]),output=path.resolve(process.argv[3]);
 const metadataPath=output+'.conversion.json',metadata=JSON.parse(fs.readFileSync(metadataPath,'utf8'));
+if (!process.argv.includes('--package-only') && (metadata.customPlugins || metadata.mobileUi)) {
+ throw new Error('Custom plugins or mobile atlases require a full conversion with the original converter.');
+}
 const state=inspect({input,runtime:path.resolve('.'),'effect-fps':metadata.effectFps});
 assert.deepEqual(state.report.blockers,[]);
 assert.deepEqual(JSON.parse(fs.readFileSync(path.join(output,'text/Plugins.json'),'utf8')),state.plugins,'Source plugin configuration changed; perform a fresh conversion instead.');

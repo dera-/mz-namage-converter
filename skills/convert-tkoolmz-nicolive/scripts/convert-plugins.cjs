@@ -69,8 +69,7 @@ function convertPlugin(source, name, runtime) {
  const expose = [...globals].map(([key,kind]) => `Object.defineProperty(${scope}, ${JSON.stringify(key)}, {configurable:true, enumerable:true, get:function(){return ${key};}${kind === 'const' ? '' : ', set:function(value){' + key + '=value;}'} });`).join('\n');
  const code = `// Generated MZ plugin adapter: ${JSON.stringify(name)}\n` +
   `var ${runtimeVar} = require("../");\nvar ${scope} = ${runtimeVar}.PluginManager.createScriptScope(${runtimeVar});\n` +
-  `(function() {\n${directives}\n${seed}\n${source}\n${expose}\n}).call(${scope});\n` +
-  (name === "RogueHUD" ? `${runtimeVar}.installRogueHudRendering(${scope}["globalThis"].Scene_Rogue);\n` : "");
+  `(function() {\n${directives}\n${seed}\n${source}\n${expose}\n}).call(${scope});\n`;
  new vm.Script('"use strict";\n' + code, {filename});
  return {code, warnings: [...warnings], imageReferences: [...imageReferences]};
 }

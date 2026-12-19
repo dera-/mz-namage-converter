@@ -55,7 +55,7 @@ akashic serve -B -s nicolive dist/Project_Sample_Battle_nicolive_new
 この設定の音声は通常24kbps・22,050Hz・モノラル、10,000 bytes未満の元OGGやもう一方の再生形式の補完は64kbps・44,100Hz・モノラルです。元コンバーターの通常圧縮・短いOGG・不足形式の補完設定に合わせています。本スクリプトが選んだ元音声からOGG/AACを生成し、小さい結果だけ採用します。サンプリング周波数を変える場合はOGGループタグのサンプル位置も換算します。元コンバーターのm4a出力に対して、本ランタイム用のAAC/ADTS形式を維持するため、出力バイトの完全一致を意図した設定ではありません。
 
 ```powershell
-pnpm run convert:mz --input samples/cheat-skill-dungeon --output dist/output_dungeon3 --compression converter
+pnpm run convert:mz --input samples/MyGame --output dist/my_game --compression converter
 ```
 
 Sharp 0.34.5を開発依存に追加しています。未インストールの環境では`pnpm install`で取得してください。元コンバーターはSharp 0.32系なので、同じ品質パラメーターでもライブラリ差によって結果は多少異なります。既定の`auto`と`lossless`の動作は以下のとおり維持しています。
@@ -86,30 +86,22 @@ TextPictureとButtonPictureのMZプラグインコマンドに対応していま
 
 ## モバイル軽量版の生成
 
-ランタイムの描画最適化は通常版でも有効です。ダンジョンの軽量版は新しい出力名と `--mobile` を指定して生成します。
+ランタイムの描画最適化は通常版でも有効です。軽量版は新しい出力名と `--mobile` を指定して生成します。
 
 ```sh
-node converter/convert-mz.cjs --input samples/cheat-skill-dungeon --output dist/dungeon_mobile_new --mobile
+node converter/convert-mz.cjs --input samples/MyGame --output dist/my_game_mobile_new --mobile
 ```
 
-### ダンジョン戦闘画面の再描画
+`--mobile` の通常ビルドでは一時フォルダーにコメントを除去したランタイムを生成します。`--bake-effects` を併用したときはリアルタイム再生用のEffekseerライブラリも除外します。`--skip-build` は既存のビルドを使うため、ランタイム更新後の初回変換では省略してください。
 
-RogueHUD の変換時に戦闘画面の描画最適化を自動で組み込みます。追加オプションは不要です。HUD、パーティーの重ね表示、通知の各レイヤーは、全消去から始まる描画命令が前回と一致するときに画像を再利用します。操作判定やレイアウトの計算は毎回行います。敵の点滅はフレーム内の最終色を合成し、戦闘中は表示中の敵ごとに最大512×512ピクセル相当の作業画像を1枚再利用します。
-
-この最適化は3つの独立したレイヤーに対する `clear`、`fillRect`、`drawText`、`blt` を前提とします。プラグインを変更してレイヤー間の転写、描画中のピクセル参照、直接のコンテキスト描画を追加する場合は、対象のレイヤーを `src/tkool/core/RogueHud.ts` の対象から外すか、キャッシュの処理を更新してください。
-
-変換前後の出力フォルダーそれぞれに対して次のコマンドを実行すると、固定条件の戦闘120フレームで描画内容・操作領域・敵の色のハッシュと、描画処理の呼び出し回数を比較できます。端末の実測FPSは含みません。
-
-```sh
-node converter/projects/dungeon/verify-dungeon-effekseer.cjs dist/dungeon_mobile_battle --battle-replay
-```
+入力直下の `mobile-assets.json` に `{"atlasDirectory":"img/buttons/","preload":["img/pictures/Title.png"]}` のように指定すると、`--mobile` 指定時に初期表示用画像を並行して読み込み、`img/buttons/` の対象画像を圧縮後に原寸で1枚にまとめます。画像の配置や容量が適さない場合は個別のまま残します。変換レポートの `mobileUi` に結合枚数と先読み対象が記録されます。画像名はImageManager経由で参照してください。結合した画像の個別ファイルは出力先に残りません。
 
 ### エフェクトを変換時に画像化する
 
 モバイル端末でエフェクト表示に遅延が出る場合は `--bake-effects` を指定します。
 
 ```sh
-node converter/convert-mz.cjs --input samples/cheat-skill-dungeon --output dist/dungeon_mobile_baked_new --mobile --bake-effects
+node converter/convert-mz.cjs --input samples/MyGame --output dist/my_game_mobile_baked_new --mobile --bake-effects
 ```
 
 変換時にEdgeまたはChromium系ブラウザーをヘッドレスで起動します。変換中だけループバック上で描画用ページと画像データを受け渡します。ゲームのプラグインはこのページでは実行しません。
@@ -125,7 +117,7 @@ WSLではLinux版のブラウザーを使います。システムにインスト
 端末で粒子計算を行い、更新頻度だけを抑える場合は `--effect-fps 30` を追加できます。
 
 ```sh
-node converter/convert-mz.cjs --input samples/cheat-skill-dungeon --output dist/dungeon_mobile_effects_new --mobile --effect-fps 30
+node converter/convert-mz.cjs --input samples/MyGame --output dist/my_game_mobile_effects_new --mobile --effect-fps 30
 ```
 
 ゲーム進行は60fpsを維持し、Effekseerの更新を原則2フレーム分ずつまとめます。点滅は開始と終了を残し、中間の色更新を間引きます。エフェクト中の画面全体の強制再描画も減らしますが、入力やHUDなどから再描画要求があれば描画します。効果音や演出の待ち時間は従来どおりです。同じZIPを使う全端末で動きの滑らかさが変わる可能性があります。省略時は `60` で、`--mobile` と独立に指定できます。
@@ -134,8 +126,7 @@ node converter/convert-mz.cjs --input samples/cheat-skill-dungeon --output dist/
 
 1. `--image-limits <ファイル>` で明示したJSON
 2. 入力プロジェクト直下の `mobile-image-limits.json`
-3. RogueHUDが有効な場合はランタイムの [ダンジョン用設定](converter/config/dungeon-image-limits.json)
 
-ほかのゲームでは、入力ルート相対パスと長辺の上限（ピクセル）の対応を指定します。例えば `{"img/pictures/Background.png": 1280}` です。該当する設定がなければ元の寸法を保ち、警告を記録します。`--audit-only --mobile` で適用対象を事前に確認できます。`--mobile` を付けない場合は明示した `--image-limits` だけが適用されます。
+入力ルート相対パスと長辺の上限（ピクセル）の対応を指定します。例えば `{"img/pictures/Background.png": 1280}` です。該当する設定がなければ元の寸法を保ち、警告を記録します。`--audit-only --mobile` で適用対象を事前に確認できます。`--mobile` を付けない場合は明示した `--image-limits` だけが適用されます。
 
-ダンジョン用設定では敵4枚を長辺512px、4×4の顔画像5枚を長辺640pxまで縮小します。元ファイルは変更しません。縮小すると細部が失われるため、タイルセット、固定座標で切り出す素材、画像寸法で当たり判定が変わる素材には指定しないでください。縮小は圧縮前に行います。`lossless` の指定時も明示した縮小は行われます。変更した画像の寸法は変換レポートの `resizedImages` で確認できます。
+元ファイルは変更しません。縮小すると細部が失われるため、タイルセット、固定座標で切り出す素材、画像寸法で当たり判定が変わる素材には指定しないでください。縮小は圧縮前に行います。`lossless` の指定時も明示した縮小は行われます。変更した画像の寸法は変換レポートの `resizedImages` で確認できます。

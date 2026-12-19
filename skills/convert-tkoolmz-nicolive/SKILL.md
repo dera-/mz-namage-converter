@@ -47,7 +47,7 @@ node <skill>/scripts/convert.cjs --input <MZフォルダー> --runtime <ラン�
 
 ## 携帯端末用の画像縮小
 
-モバイル軽量版を依頼されたら `--mobile` を指定する。圧縮は既定で `converter` となる。入力直下の `mobile-image-limits.json` を使い、なければRogueHUDが有効な場合にランタイムの `converter/config/dungeon-image-limits.json` を使う。該当設定がないときは画像寸法を維持する。
+モバイル軽量版を依頼されたら `--mobile` を指定する。圧縮は既定で `converter` となる。入力直下の `mobile-image-limits.json` で縮小対象を、`mobile-assets.json` で画像の結合と先読みの対象を指定する。該当設定がないときは画像寸法を維持する。
 
 画像縮小を指定する場合は `--image-limits limits.json` に入力相対パスと長辺の上限ピクセル数の対応を渡す。固定座標で切り出す素材は避ける。指定した素材だけを出力時に縮小する。画質への影響と `resizedImages` の寸法を報告する。
 

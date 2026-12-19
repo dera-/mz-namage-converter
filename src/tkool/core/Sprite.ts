@@ -60,7 +60,6 @@ export class Sprite extends PIXI.Container {
 	private _spareTint: g.Surface;
 	private _batchBlend: boolean = false;
 
-	// RogueHUD can overwrite the hit flash with a status color in the same update.
 	// Keep the public color current but composite only the final visible value.
 	static batchEnemyFlashes(enemies: Sprite[], update: () => void, inBattle: () => boolean): void {
 		const before = enemies.map(enemy => enemy._blendColor);

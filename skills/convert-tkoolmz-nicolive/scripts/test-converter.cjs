@@ -45,19 +45,23 @@ assert.throws(()=>inspect({...options,'effect-fps':'15'}),/effect-fps/);
 assert.equal(generic.compressionMode,'converter');
 assert.equal(generic.imageLimitsFile,null);
 assert.ok(generic.warnings.some(w=>w.includes('No mobile image limits')));
-const dungeonLimits = {'img/system/Window.png':512};
-put('runtime/converter/config/dungeon-image-limits.json',dungeonLimits);
-put('runtime/src/tkool/plugins/RogueHUD.ts','// fixture');
-setPlugins([...plugins,{name:'RogueHUD',status:true,parameters:{}}]);
-assert.deepEqual(inspect(mobileOptions).report.imageLimits,dungeonLimits);
-setPlugins(plugins);
+const explicitLimits = {'img/system/Window.png':512};
+const mobileAssets = {atlasDirectory:'img/buttons/',preload:['img/system/Window.png']};
+assert.equal(generic.mobileAssets, undefined);
+for (const invalid of [{atlasDirectory:'img/../'}, {...mobileAssets,preload:['img/../foo.png']}, {}]) {
+ put('MZ/mobile-assets.json',invalid);
+ assert.throws(() => inspect(mobileOptions), /Invalid mobile-assets/);
+}
+put('MZ/mobile-assets.json', mobileAssets);
+assert.deepEqual(inspect(mobileOptions).report.mobileAssets,mobileAssets);
+assert.equal(inspect(options).report.mobileAssets,undefined);
 const projectLimits = {'img/system/Window.png':640};
 put('MZ/mobile-image-limits.json',projectLimits);
 assert.deepEqual(inspect(mobileOptions).report.imageLimits,projectLimits);
 assert.deepEqual(inspect(options).report.imageLimits,{});
-put('custom.json',dungeonLimits);
+put('custom.json',explicitLimits);
 const custom = inspect({...mobileOptions,'image-limits':path.join(root,'custom.json'),compression:'lossless'});
-assert.deepEqual(custom.report.imageLimits,dungeonLimits);
+assert.deepEqual(custom.report.imageLimits,explicitLimits);
 assert.equal(custom.report.compressionMode,'lossless');
 for(const invalid of [[],{'other.png':15},{'img/system/Window.png':0}]){
  put('limits.json',invalid);

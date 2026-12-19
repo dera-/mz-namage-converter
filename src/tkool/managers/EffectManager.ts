@@ -40,6 +40,27 @@ export class EffectManager {
 		scene: g.Scene;
 	}[] = [];
 	static _activePlaybacks: Set<effekseer.EffekseerContext> = new Set();
+	static warmupEnabled: boolean = false;
+	private static _warmup: string[] = [];
+
+	// Trigger the first WebGL upload offscreen, one texture per intro tick.
+	// No simulation, audio, random numbers or visible entities are involved.
+	static warmNextSheet(): void {
+		if (!this._warmup.length) return;
+		const image = g.game.assets[this._warmup.shift()] as g.ImageAsset;
+		const target = g.game.resourceFactory.createSurface(1, 1);
+		try {
+			const renderer = target.renderer();
+			renderer.begin();
+			try {
+				renderer.drawImage(image.asSurface(), 0, 0, 1, 1, 0, 0);
+			} finally {
+				renderer.end();
+			}
+		} finally {
+			target.destroy();
+		}
+	}
 
 	static shouldSample(): boolean {
 		return this.effectFps !== 30 || g.game.fps !== 60 || Graphics.frameCount % 2 === 0;
@@ -95,11 +116,17 @@ export class EffectManager {
 		}
 	}
 
-	static initialize(done: () => void): void {
+	static initialize(done: () => void, warmSheets: boolean = this.warmupEnabled): void {
 		this.baked.clear();
+		this._warmup = [];
 		const atlas = g.game.assets.baked_effects as g.TextAsset;
 		if (atlas) {
 			for (const animation of JSON.parse(atlas.data) as BakedEffect[]) this.baked.set(animation.name, animation);
+			if (warmSheets && rendererHasWebGL()) {
+				const sheets = new Set<string>();
+				this.baked.forEach(clip => clip.frames.forEach(frame => frame && sheets.add(frame.asset)));
+				this._warmup = Array.from(sheets);
+			}
 			// MZ plugins check this flag before scheduling animation, sound and flash.
 			Graphics.effekseer = { baked: true };
 			done();

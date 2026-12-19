@@ -440,7 +440,7 @@ export class SceneManager {
 				EffectManager.deferRedraw = false;
 				SceneManager.update();
 				// Keep explicit entity invalidations (input, HUD, etc.) intact.
-				if (!EffectManager.deferRedraw) akashicScene.modified();
+				if (!EffectManager.deferRedraw || mvScene !== this._scene || this._nextScene) akashicScene.modified();
 			};
 
 			akashicScene.onUpdate.add(updateSceneManager);

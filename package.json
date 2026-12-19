@@ -19,7 +19,7 @@
     "release": "node build/release.js",
     "test:runtime": "node build/run-mz-tests.cjs",
     "convert:mz": "node converter/convert-mz.cjs",
-    "test:convert:mz": "node skills/convert-tkoolmz-nicolive/scripts/test-converter.cjs && node converter/tests/convert-plugins.test.cjs",
+    "test:convert:mz": "node skills/convert-tkoolmz-nicolive/scripts/test-converter.cjs && node converter/tests/convert-plugins.test.cjs && node converter/tests/mobile.test.cjs",
     "test:compression": "node converter/tests/compress-assets.test.cjs",
     "test:effekseer": "node build/effekseer.test.cjs",
     "test:render-input": "node build/runtime-render-input.test.cjs",

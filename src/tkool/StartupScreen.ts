@@ -1,10 +1,18 @@
 /** Keep an asset-free loading view visible until the first playable scene. */
 export class StartupScreen {
+	static preload: string[] = [];
 	static active: boolean = false;
 	private static views: Map<g.Scene, g.E> = new Map();
 
 	static begin(scene: g.Scene): void {
 		this.active = true;
+		if (this.preload.length) {
+			scene.onLoad.addOnce(() => {
+				scene.requestAssets(this.preload, () => {
+					// The regular ImageManager readiness check remains authoritative.
+				});
+			});
+		}
 		this.show(scene);
 	}
 
