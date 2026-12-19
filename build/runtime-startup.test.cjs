@@ -28,3 +28,44 @@ assert.ok([...pixels.keys()].every(key=>{const [x,y]=key.split(',').map(Number);
 pixels.clear();circle.paintOpacity=128;circle.drawCircle(8,8,3,'#fff');assert.equal(pixels.get('8,8'),128/255);
 let arcArgs,filled=false;circle.surface.renderer=()=>({...circleRenderer,context:{beginPath(){},arc(...args){arcArgs=args;},fill(){filled=true;}}});circle.drawCircle(6,7,4,'red');assert.deepEqual(arcArgs,[6,7,4,0,Math.PI*2]);assert.equal(filled,true);
 console.log('Optional system-image preload and native/portable bitmap drawing checks passed.');
+
+// WebGL back surfaces flip Y on begin(). Re-entering a batched target mirrors the draw.
+const {Utils}=require('../src/tkool/index.ts');
+assert.deepEqual(Utils.cssToRGBColor('#102d36'),[16,45,54,1]);
+assert.deepEqual(Utils.cssToRGBColor('rgba(1,2,3,0.25)'),[1,2,3,0.25]);
+const hud=new Bitmap(320,240), factory=g.game.resourceFactory, create=factory.createSurface;
+let active=null, allocations=0;
+const colors=[],copies=[];
+function target(){
+ return {
+  _shared:{_context:{}},_renderTarget:{texture:{}},
+  begin(){assert.equal(active,null,'Nested framebuffer');active=this;},
+  end(){assert.equal(active,this);active=null;},
+  opacity(){},setOpacity(){},save(){},restore(){},transform(){},
+  fillRect(x,y,w,h,color){assert.equal(active,this);if(this===dest)colors.push(color);},
+  drawImage(surface,sx,sy,w,h,x,y){assert.equal(active,this);copies.push([x+w/2,y+h/2]);}
+ };
+}
+const dest=target();
+hud.surface.renderer=()=>dest;
+factory.createSurface=(width,height)=>{
+ allocations++;
+ const r=target();
+ return {width,height,renderer:()=>r,destroy(){}};
+};
+try{
+ Bitmap.batchDraw(()=>{
+  hud.fillRect(0,0,1,1,'black');
+  hud.gradientFillRect(0,0,1,1,'#102d36','#315c43',true);
+  hud.drawCircle(282,204,24,'#123456');
+  hud.drawCircle(101,128,24,'#123456');
+  const ctx=hud.context;
+  for(const x of [40,60]){
+   ctx.beginPath();ctx.arc(x,50,20,0,Math.PI);ctx.stroke();
+  }
+ });
+ assert.equal(active,null);
+ assert.equal(allocations,2);
+ assert.deepEqual(copies,[[282,204],[101,128],[40,50],[60,50]]);
+ assert.deepEqual(colors,['black','rgba(16,45,54,1)']);
+}finally{factory.createSurface=create;}

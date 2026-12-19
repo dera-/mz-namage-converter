@@ -1,4 +1,5 @@
 import { BitmapContext } from "./BitmapContext";
+import { batchDraw, drawOn, drawShape, flushDraws } from "./BitmapDrawing";
 import { Graphics } from "./Graphics";
 import { readWebGLPixels, writeWebGLPixels } from "./SurfacePixels";
 import { Utils } from "./Utils";
@@ -7,33 +8,6 @@ declare const console: any;
 
 const fontMap: g.DynamicFont[] = [];
 const widths = new WeakMap<g.DynamicFont, Map<string, number>>();
-
-// Akashic binds a framebuffer and commits pending vertices on every begin/end.
-// Keep only the current WebGL target open during a synchronous scene update.
-let batching = false;
-let activeRenderer: g.Renderer | null = null;
-
-function flushDraws(): void {
-	const renderer = activeRenderer;
-	activeRenderer = null;
-	if (renderer) renderer.end();
-}
-
-function drawOn(renderer: g.Renderer, draw: (renderer: g.Renderer) => void): void {
-	if (renderer !== activeRenderer) {
-		flushDraws();
-		renderer.begin();
-		const webgl = renderer as any;
-		if (batching && webgl._shared?._context && webgl._renderTarget?.texture) activeRenderer = renderer;
-	}
-	renderer.save();
-	try {
-		draw(renderer);
-	} finally {
-		renderer.restore();
-		if (activeRenderer !== renderer) renderer.end();
-	}
-}
 
 const unreadableRenderers = new WeakSet<g.Renderer>();
 
@@ -183,14 +157,7 @@ export class Bitmap {
 	}
 
 	static batchDraw(update: () => void): void {
-		if (batching) return update();
-		batching = true;
-		try {
-			update();
-		} finally {
-			batching = false;
-			flushDraws();
-		}
+		batchDraw(update);
 	}
 
 	/**
@@ -743,51 +710,18 @@ export class Bitmap {
 	 * @param {Boolean} vertical Wether the gradient should be draw as vertical or not
 	 */
 	gradientFillRect(x: number, y: number, width: number, height: number, color1: string, color2: string, vertical?: boolean) {
-		// var context = this._context;
-		// var grad;
-		// if (vertical) {
-		// 	grad = context.createLinearGradient(x, y, x, y + height);
-		// } else {
-		// 	grad = context.createLinearGradient(x, y, x + width, y);
-		// }
-		// grad.addColorStop(0, color1);
-		// grad.addColorStop(1, color2);
-		// context.save();
-		// context.fillStyle = grad;
-		// context.fillRect(x, y, width, height);
-		// context.restore();
-		// this._setDirty();
-
-		const renderer = this._surface.renderer();
-		renderer.begin();
-		renderer.save();
-
-		// おかしなデータが来ない前提
-		const rgba1 = Utils.cssToRGBColor(color1);
-		const rgba2 = Utils.cssToRGBColor(color2);
-
-		if (vertical) {
-			for (let i = 0; i < height; i++) {
-				const t = i / (height - 1);
-				const r = rgba1[0] * (1 - t) + rgba2[0] * t;
-				const g = rgba1[1] * (1 - t) + rgba2[1] * t;
-				const b = rgba1[2] * (1 - t) + rgba2[2] * t;
-				const a = rgba1[3] * (1 - t) + rgba2[3] * t;
-				renderer.fillRect(x, y + i, width, 1, Utils.rgbaToCssColor(r, g, b, a));
+		const length = vertical ? height : width;
+		const from = Utils.cssToRGBColor(color1);
+		const to = Utils.cssToRGBColor(color2);
+		drawOn(this._surface.renderer(), renderer => {
+			for (let i = 0; i < length; i++) {
+				const t = i / Math.max(1, length - 1);
+				const mix = (channel: number) => from[channel] * (1 - t) + to[channel] * t;
+				const color = Utils.rgbaToCssColor(mix(0), mix(1), mix(2), mix(3));
+				if (vertical) renderer.fillRect(x, y + i, width, 1, color);
+				else renderer.fillRect(x + i, y, 1, height, color);
 			}
-		} else {
-			for (let i = 0; i < width; i++) {
-				const t = i / (width - 1);
-				const r = rgba1[0] * (1 - t) + rgba2[0] * t;
-				const g = rgba1[1] * (1 - t) + rgba2[1] * t;
-				const b = rgba1[2] * (1 - t) + rgba2[2] * t;
-				const a = rgba1[3] * (1 - t) + rgba2[3] * t;
-				renderer.fillRect(x + i, y, 1, height, Utils.rgbaToCssColor(r, g, b, a));
-			}
-		}
-
-		renderer.restore();
-		renderer.end();
+		});
 	}
 
 	/**
@@ -806,27 +740,30 @@ export class Bitmap {
 		const renderer = this._surface.renderer(),
 			context = (renderer as any).context;
 		const opacity = this.paintOpacity / MAX_PAINT_OPACITY;
-		renderer.begin();
-		renderer.save();
-		try {
-			renderer.opacity(opacity);
-			if (
-				context &&
-				typeof context.beginPath === "function" &&
-				typeof context.arc === "function" &&
-				typeof context.fill === "function"
-			) {
+		if (context && typeof context.beginPath === "function" && typeof context.arc === "function" && typeof context.fill === "function") {
+			drawOn(renderer, r => {
+				r.opacity(opacity);
 				context.fillStyle = color;
 				context.beginPath();
 				context.arc(x, y, radius, 0, Math.PI * 2);
 				context.fill();
-			} else {
+			});
+			return;
+		}
+		drawShape(
+			renderer,
+			x,
+			y,
+			radius,
+			["circle", radius, color, opacity],
+			(renderer, x, y, width, height) => {
+				renderer.opacity(opacity);
 				// Portable antialiased scanlines. Full interior spans are drawn once;
 				// only boundary pixels require coverage calculations.
 				const samples = 8,
 					left: number[] = [],
 					right: number[] = [];
-				for (let row = Math.max(0, Math.floor(y - radius)); row < Math.min(this.height, Math.ceil(y + radius)); row++) {
+				for (let row = Math.max(0, Math.floor(y - radius)); row < Math.min(height, Math.ceil(y + radius)); row++) {
 					for (let i = 0; i < samples; i++) {
 						const dy = row + (i + 0.5) / samples - y;
 						const half = Math.abs(dy) < radius ? Math.sqrt(radius * radius - dy * dy) : 0;
@@ -835,13 +772,13 @@ export class Bitmap {
 					}
 					const innerLeft = Math.ceil(Math.max(...left)),
 						innerRight = Math.floor(Math.min(...right));
-					const end = Math.min(this.width, Math.ceil(Math.max(...right)));
+					const end = Math.min(width, Math.ceil(Math.max(...right)));
 					for (let col = Math.max(0, Math.floor(Math.min(...left))); col < end; col++) {
 						if (col >= innerLeft && col < innerRight) {
-							const width = Math.min(innerRight, end) - col;
+							const span = Math.min(innerRight, end) - col;
 							renderer.setOpacity(opacity);
-							renderer.fillRect(col, row, width, 1, color);
-							col += width - 1;
+							renderer.fillRect(col, row, span, 1, color);
+							col += span - 1;
 						} else {
 							let coverage = 0;
 							for (let i = 0; i < samples; i++) coverage += Math.max(0, Math.min(col + 1, right[i]) - Math.max(col, left[i]));
@@ -852,11 +789,10 @@ export class Bitmap {
 						}
 					}
 				}
-			}
-		} finally {
-			renderer.restore();
-			renderer.end();
-		}
+			},
+			this.width,
+			this.height
+		);
 	}
 
 	/**

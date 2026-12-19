@@ -105,7 +105,8 @@ function inspect(options) {
  const effectEvents = featureUse.animationEvents.filter(use => animationData[use.id]?.effectName && !animationData[use.id]?.frames);
  const wasmPath = path.join(runtime, 'node_modules/@akashic-extension/effekseer-for-akashic-engine/Release/effekseer.wasm');
  const effectFiles = options['omit-effekseer'] ? [] : listFiles(path.join(input, 'effects'));
- const effekseerEnabled = effectFiles.some(file => file.endsWith('.efkefc')) && fs.existsSync(wasmPath);
+ const hasEffects = effectFiles.some(file => file.endsWith('.efkefc'));
+ const effekseerEnabled = hasEffects && fs.existsSync(wasmPath);
  if (!options['omit-effekseer'] && !effekseerEnabled && effectEvents.length) blockers.push('Used Effekseer event animations need a supported replacement.');
  if (!options['omit-effekseer'] && !effekseerEnabled && featureUse.battles.length && featureUse.declaredEffekseer) blockers.push('Battle paths and Effekseer definitions coexist; review and adapt battle animations before packaging.');
  if (featureUse.scripts.length) warnings.push('Review event/route scripts for dynamic asset names, DOM, external APIs and unsupported runtime methods.');
@@ -136,9 +137,12 @@ function inspect(options) {
  }
  const mobile = Boolean(options.mobile);
  if (!['30','60'].includes(String(options['effect-fps'] ?? 60))) throw new Error('--effect-fps must be 30 or 60');
- const bakeEffects = Boolean(options['bake-effects']);
- if (bakeEffects && (!effekseerEnabled || options['omit-effekseer'])) throw Error('--bake-effects needs Effekseer files and cannot use --omit-effekseer');
- if (bakeEffects && options['effect-fps'] && Number(options['effect-fps']) !== 30) throw Error('--bake-effects uses 30 fps');
+ const requestedBake = Boolean(options['bake-effects']);
+ if (requestedBake && options['omit-effekseer']) throw Error('--bake-effects cannot use --omit-effekseer');
+ if (requestedBake && options['effect-fps'] && Number(options['effect-fps']) !== 30) throw Error('--bake-effects uses 30 fps');
+ const bakeEffects = requestedBake && (hasEffects || featureUse.declaredEffekseer > 0);
+ if (bakeEffects && !effekseerEnabled) throw Error('--bake-effects requires Effekseer files and effekseer.wasm');
+ if (requestedBake && !bakeEffects) warnings.push('Skipping --bake-effects: no Effekseer animations or files. Continuing with normal conversion settings.');
  const effectFps = Number(options['effect-fps'] ?? (bakeEffects ? 30 : 60));
  const compressionMode = options.compression ?? (mobile ? 'converter' : 'auto');
  const projectLimits = path.join(input, 'mobile-image-limits.json');

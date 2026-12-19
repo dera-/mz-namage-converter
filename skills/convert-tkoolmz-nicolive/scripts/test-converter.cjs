@@ -8,7 +8,7 @@ const input = path.join(root, 'MZ'), runtime = path.join(root, 'runtime');
 const put = (relative, data) => { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, typeof data === 'string' || Buffer.isBuffer(data) ? data : JSON.stringify(data)); };
 const map1 = { width: 2, height: 2, events: [null, { id: 1, pages: [{ list: [{ code: 122, indent: 0, parameters: [1, 1, 0, 0, 10] }, { code: 201, indent: 0, parameters: [0, 2, 0, 0, 2, 0] }] }] }], encounterList: [] };
 const map2 = { width: 2, height: 2, events: [null, { id: 4, pages: [{ list: [{ code: 355, indent: 0, parameters: ['$gameVariables.setValue(1, 42);'] }] }] }], encounterList: [] };
-const { playwrightBrowser } = require('./bake-effects.cjs');
+const { playwrightBrowser, groupAnimations } = require('./bake-effects.cjs');
 const cache = path.join(root, 'ms-playwright');
 assert.equal(playwrightBrowser(cache), undefined);
 for (const file of ['chromium-998/chrome-linux/chrome', 'chromium_headless_shell-999/chrome-headless-shell-linux64/chrome-headless-shell', 'chromium-1000/chrome-linux64/chrome']) {
@@ -35,6 +35,18 @@ assert.deepEqual(state.report.imageLimits,{});
 assert.equal(state.report.mobile,false);
 assert.equal(state.report.compressionMode,'auto');
 const mobileOptions = {...options, ...parseArgs(['--mobile'])};
+const skipped = inspect({...mobileOptions,'bake-effects':true}).report;
+assert.equal(skipped.bakeEffects,false);
+assert.equal(skipped.effectFps,60);
+assert.ok(skipped.warnings.some(w=>w.includes('Skipping --bake-effects')));
+assert.throws(()=>inspect({...mobileOptions,'bake-effects':true,'omit-effekseer':true}),/omit-effekseer/);
+const baseClip = {speed:100, rotation:{x:0,y:0,z:0}, soundTimings:[], flashTimings:[]};
+assert.deepEqual(groupAnimations('fx',[baseClip]),[{rotation:[0,0,0],speed:100,duration:60}]);
+const variants = groupAnimations('fx',[baseClip,{...baseClip,scale:50,flashTimings:[{frame:38}]},
+ {...baseClip,speed:50},{...baseClip,rotation:{x:0,y:0,z:30}}]);
+assert.deepEqual(variants.map(v=>v.variant),[[100,0,0,0],[50,0,0,0],[100,0,0,30]]);
+assert.deepEqual(variants.map(v=>v.duration),[98,60,60]);
+assert.throws(()=>groupAnimations('fx',[{...baseClip,durationFrames:6001}]),/excessive/);
 const generic = inspect(mobileOptions).report;
 assert.equal(generic.mobile,true);
 assert.equal(generic.effectFps,60);
@@ -128,6 +140,7 @@ put('MZ/data/Map002.json', { ...map2, events: [null, { pages: [{ list: [{ code: 
 assert.ok(inspect(options).report.blockers.some(s => s.includes('movie')));
 put('MZ/data/Map002.json', map2);
 put('MZ/data/Animations.json', [null, { effectName: 'Fire' }]);
+assert.throws(()=>inspect({...options,'bake-effects':true}),/requires Effekseer/);
 assert.equal(inspect(options).report.blockers.length, 0, 'Declared-only effects must not reject event-free battle paths');
 put('MZ/data/Map002.json', { ...map2, encounterList: [{ troopId: 1 }] });
 assert.ok(inspect(options).report.blockers.some(s => s.includes('Battle paths')));

@@ -61,6 +61,24 @@ function testRuntime(regions) {
 		EffectManager.warmNextSheet();
 		EffectManager.warmNextSheet();
 		assert.equal(calls.length, 4);
+		const animation = { effectName: "hit", speed: 100, rotation: { x: 0, y: 0, z: 30 } };
+		const legacy = g.game.assets.baked_effects.data;
+		assert.equal(EffectManager.bakedFor(animation), EffectManager.baked.get("hit"));
+		g.game.assets.baked_effects.data = JSON.stringify([
+			{ name: "hit", variant: [100, 0, 0, 0], frames: [{ asset: "a" }] },
+			{ name: "hit", variant: [100, 0, 0, 30], frames: [{ asset: "b" }] },
+			{ name: "hit", variant: [50, 0, 0, 30], frames: [{ asset: "a" }] }
+		]);
+		EffectManager.initialize(() => {}, true);
+		assert.equal(EffectManager.bakedFor(animation).frames[0].asset, "b");
+		assert.equal(EffectManager.bakedFor({ ...animation, speed: 50 }).frames[0].asset, "a");
+		assert.ok(EffectManager.load("hit").isLoaded);
+		EffectManager.warmNextSheet();
+		EffectManager.warmNextSheet();
+		assert.equal(calls.length, 6);
+		g.game.assets.baked_effects.data = legacy;
+		EffectManager.initialize(() => {}, false);
+		assert.equal(EffectManager.bakedFor(animation).variant, undefined);
 	} finally {
 		renderer.drawImage = draw;
 	}

@@ -3,6 +3,7 @@ import { Graphics } from "../core/Graphics";
 
 export interface BakedEffect {
 	name: string;
+	variant?: [number, number, number, number];
 	units: number;
 	frames: Array<{
 		asset: string;
@@ -18,6 +19,7 @@ export interface BakedEffect {
 /** Akashic assets and renderer adapter for MZ's Effekseer animations. */
 export class EffectManager {
 	static baked: Map<string, BakedEffect> = new Map();
+	private static _variants: Map<string, BakedEffect[]> = new Map();
 	static effectFps: number = 60;
 	static deferRedraw: boolean = false;
 
@@ -116,15 +118,35 @@ export class EffectManager {
 		}
 	}
 
+	static bakedFor(animation: { effectName: string; speed: number; rotation: { x: number; y: number; z: number } }): BakedEffect {
+		const { effectName, speed, rotation } = animation;
+		const variants = this._variants.get(effectName);
+		return (
+			variants?.find(clip => {
+				const [rate, x, y, z] = clip.variant;
+				return speed === rate && rotation?.x === x && rotation.y === y && rotation.z === z;
+			}) ?? this.baked.get(effectName)
+		);
+	}
+
 	static initialize(done: () => void, warmSheets: boolean = this.warmupEnabled): void {
 		this.baked.clear();
+		this._variants.clear();
 		this._warmup = [];
 		const atlas = g.game.assets.baked_effects as g.TextAsset;
 		if (atlas) {
-			for (const animation of JSON.parse(atlas.data) as BakedEffect[]) this.baked.set(animation.name, animation);
+			const clips = JSON.parse(atlas.data) as BakedEffect[];
+			for (const clip of clips) {
+				// Preserve name-based preloading and legacy clips without a variant.
+				if (!this.baked.has(clip.name)) this.baked.set(clip.name, clip);
+				if (clip.variant) {
+					if (!this._variants.has(clip.name)) this._variants.set(clip.name, []);
+					this._variants.get(clip.name).push(clip);
+				}
+			}
 			if (warmSheets && rendererHasWebGL()) {
 				const sheets = new Set<string>();
-				this.baked.forEach(clip => clip.frames.forEach(frame => frame && sheets.add(frame.asset)));
+				clips.forEach(clip => clip.frames.forEach(frame => frame && sheets.add(frame.asset)));
 				this._warmup = Array.from(sheets);
 			}
 			// MZ plugins check this flag before scheduling animation, sound and flash.

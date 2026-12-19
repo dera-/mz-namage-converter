@@ -63,7 +63,7 @@ export class Sprite_Animation extends Sprite {
 		this._mirror = mirror;
 		this._delay = delay;
 		this._previous = previous;
-		this._baked = EffectManager.baked.get(animation.effectName);
+		this._baked = EffectManager.bakedFor(animation);
 		const playback = animation.effectName && !this._baked ? EffectManager.acquirePlayback(animation.effectName) : null;
 		this._effectContext = playback?.context || null;
 		this._effect = playback?.effect || null;

@@ -109,7 +109,7 @@ async function capture(input) {
 				continue;
 			ctx.releaseEffect(effect);
 			if (!frames.some(Boolean)) throw Error("No visible frames for " + item.name);
-			sheets.push({ name: item.name, units, frames });
+			sheets.push({ name: item.name, variant: item.variant, units, frames });
 			break;
 		}
 	}
@@ -168,6 +168,27 @@ function findBrowser() {
 	);
 }
 
+// Scale and placement are applied by the sprite. Only playback speed and
+// rotation change the captured frames. Keep the original single-clip format.
+function groupAnimations(name, matches) {
+	const groups = new Map();
+	for (const animation of matches) {
+		const { speed, rotation: { x, y, z } } = animation;
+		const key = JSON.stringify([speed, x, y, z]);
+		const last = Math.max(0, ...animation.soundTimings.concat(animation.flashTimings).map(t => t.frame));
+		const duration = animation.durationFrames > 0 ? Math.max(last + 1, animation.durationFrames) : last + 60;
+		if (!Number.isFinite(duration) || duration > 6000)
+			throw Error("Invalid or excessive animation duration for " + name);
+		const group = groups.get(key);
+		if (group) group.duration = Math.max(group.duration, duration);
+		else groups.set(key, { rotation: [x, y, z], speed, duration });
+	}
+	if (groups.size > 1) {
+		for (const group of groups.values()) group.variant = [group.speed, ...group.rotation];
+	}
+	return [...groups.values()];
+}
+
 async function render(state, scratch) {
 	const exe = findBrowser();
 	if (!exe)
@@ -188,25 +209,8 @@ async function render(state, scratch) {
 			const name = rel.slice(0, -7),
 				matches = anims.filter((a) => a && a.effectName === name);
 			if (!matches.length) continue;
-			const {
-				rotation: { x, y, z },
-				speed,
-			} = matches[0];
-			if (
-				matches.some(
-					(a) => a.speed !== speed || a.rotation.x !== x || a.rotation.y !== y || a.rotation.z !== z,
-				)
-			)
-				throw Error("Multiple speeds or rotations for " + name);
-			const duration = Math.max(
-				...matches.map((a) => {
-					const last = Math.max(0, ...a.soundTimings.concat(a.flashTimings).map((t) => t.frame));
-					return a.durationFrames > 0 ? Math.max(last + 1, a.durationFrames) : last + 60;
-				}),
-			);
-			if (!Number.isFinite(duration) || duration > 6000)
-				throw Error("Invalid or excessive animation duration for " + name);
-			input.items.push({ name, rotation: [x, y, z], speed, duration, data: b64(file) });
+			const data = b64(file);
+			for (const group of groupAnimations(name, matches)) input.items.push({ name, ...group, data });
 		} else throw Error("Unsupported baked effect resource " + rel);
 	}
 	if (!input.items.length) throw Error("No Effekseer animations to bake");
@@ -329,4 +333,4 @@ async function bake(state, scratch, put, add) {
 		rgbaBytes: bytes,
 	};
 }
-module.exports = { render, bake, playwrightBrowser };
+module.exports = { render, bake, playwrightBrowser, groupAnimations };

@@ -46,7 +46,7 @@ export class Utils {
 				.match(/#(..)(..)(..)/)
 				.splice(1, 3)
 				.map(v => parseInt(v, 16));
-			result.push(255);
+			result.push(1);
 			return result;
 		} else {
 			return cssColor
